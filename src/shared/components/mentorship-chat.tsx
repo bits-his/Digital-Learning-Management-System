@@ -5,11 +5,9 @@ import { toast } from "sonner"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import {
-  appendThreadMessage,
-  getThreadMessages,
-  type MentorshipMessage,
-  type MentorshipMessageAuthor,
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type {
+  MentorshipMessageAuthor,
 } from "@/shared/data/mock-mentorship"
 
 function initials(name: string) {
@@ -46,15 +44,13 @@ export function MentorshipChat({
   onComposeTextConsumed?: () => void
   className?: string
 }) {
-  const [messages, setMessages] = React.useState<MentorshipMessage[]>(() =>
-    getThreadMessages(allocationId)
-  )
+  const { getThreadMessages, appendMentorshipMessage } = useDemoData()
+  const messages = getThreadMessages(allocationId)
   const [draft, setDraft] = React.useState("")
   const bottomRef = React.useRef<HTMLDivElement | null>(null)
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null)
 
   React.useEffect(() => {
-    setMessages(getThreadMessages(allocationId))
     setDraft("")
   }, [allocationId])
 
@@ -76,15 +72,15 @@ export function MentorshipChat({
       return
     }
 
-    const next = appendThreadMessage({
+    void appendMentorshipMessage({
       allocationId,
       author: currentAuthor,
       authorName: currentAuthorName,
       body: trimmed,
       kind: currentAuthor === "mentor" ? "guidance" : "question",
+    }).then(() => {
+      setDraft("")
     })
-    setMessages((prev) => [...prev, next])
-    setDraft("")
     toast.success(
       currentAuthor === "mentor" ? "Guidance sent" : "Question sent to mentor"
     )

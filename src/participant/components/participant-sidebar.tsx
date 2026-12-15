@@ -4,8 +4,6 @@ import {
   BriefcaseBusinessIcon,
   CalendarDaysIcon,
   ChartColumnIcon,
-  ClipboardCheckIcon,
-  FileQuestionIcon,
   GaugeIcon,
   HandshakeIcon,
   LayoutDashboardIcon,
@@ -65,16 +63,6 @@ const sections: SidebarNavSection[] = [
   {
     label: "Assessment",
     items: [
-      {
-        title: "Assignments",
-        url: "/participant/assignments",
-        icon: ClipboardCheckIcon,
-      },
-      {
-        title: "Quizzes",
-        url: "/participant/quizzes",
-        icon: FileQuestionIcon,
-      },
       {
         title: "Performance",
         url: "/participant/performance",

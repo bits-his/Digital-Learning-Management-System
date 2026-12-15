@@ -8,10 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  assignments as seedAssignments,
-  type Assignment,
-} from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { Assignment } from "@/shared/data/mock-assessment"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -21,13 +19,19 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminAssignmentsPage() {
-  const [items, setItems] = React.useState<Assignment[]>(seedAssignments)
+  const { ready, assignments: items, setAssignments: setItems } = useDemoData()
   const [title, setTitle] = React.useState("")
   const [due, setDue] = React.useState("")
   const [cohort, setCohort] = React.useState("Cohort 2027-A")
   const [showCreate, setShowCreate] = React.useState(false)
 
   const draft = items.find((item) => item.status === "Draft")
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading assignments…</p>
+    )
+  }
 
   function addAssignment() {
     if (!title.trim() || !due.trim()) {

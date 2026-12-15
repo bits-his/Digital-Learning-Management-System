@@ -60,9 +60,9 @@ export function LoginForm({
     setError(null)
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const result = login({ email, password, role })
+    const result = await login({ email, password, role })
     if (!result.ok) {
       setError(result.message)
       toast.error(result.message)

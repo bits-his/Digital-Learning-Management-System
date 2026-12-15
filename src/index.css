@@ -218,3 +218,9 @@
     animation: none;
   }
 }
+
+/* Keep CKEditor dropdowns above dialog overlays */
+.ck.ck-balloon-panel,
+.ck.ck-body-wrapper {
+  z-index: 80 !important;
+}

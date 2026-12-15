@@ -11,9 +11,16 @@ import {
   WorkList,
   WorkRow,
 } from "@/shared/components/work-row"
-import { participantPerformance } from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
 
 export function AdminPerformancePage() {
+  const { ready, participantPerformance } = useDemoData()
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading performance…</p>
+    )
+  }
+
   const atRisk = [...participantPerformance]
     .map((row) => ({
       row,

@@ -8,10 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  mentorProfiles as seedMentors,
-  type MentorProfile,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MentorProfile } from "@/shared/data/mock-mentorship"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -22,7 +20,8 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminMentorsPage() {
-  const [mentors, setMentors] = React.useState<MentorProfile[]>(seedMentors)
+  const { ready, mentorProfiles: mentors, setMentorProfiles: setMentors } =
+    useDemoData()
   const [name, setName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [expertise, setExpertise] = React.useState("")
@@ -32,6 +31,10 @@ export function AdminMentorsPage() {
     (mentor) =>
       mentor.status === "Active" && mentor.allocated < mentor.capacity
   )
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading mentors…</p>
+  }
 
   function addMentor() {
     if (!name.trim() || !email.trim()) {

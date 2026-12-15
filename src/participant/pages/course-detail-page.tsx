@@ -4,12 +4,14 @@ import {
   ArrowLeftIcon,
   CheckCircle2Icon,
   CircleIcon,
+  ClipboardCheckIcon,
   FileTextIcon,
   HelpCircleIcon,
   PackageIcon,
   PlayCircleIcon,
 } from "lucide-react"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,16 +35,28 @@ const lessonIcon: Record<LessonType, typeof PlayCircleIcon> = {
   document: FileTextIcon,
   resource: PackageIcon,
   quiz: HelpCircleIcon,
+  assignment: ClipboardCheckIcon,
 }
 
-export function ParticipantCourseDetailPage() {
+export function ParticipantCourseDetailPage({
+  preview = false,
+}: {
+  preview?: boolean
+}) {
   const { courseId = "" } = useParams()
   const { getCourseById } = useLearning()
   const { courses, onboarded } = useParticipantAccess()
   const course = getCourseById(courseId)
   const hasAccess = courses.some((item) => item.id === courseId)
+  const courseBase = preview
+    ? `/admin/courses/${courseId}/preview`
+    : `/participant/courses/${courseId}`
+  const lessonPath = (lessonId: string) => `${courseBase}/lessons/${lessonId}`
+  const backPath = preview
+    ? `/admin/courses/${courseId}`
+    : "/participant/courses"
 
-  if (!course || !hasAccess || !onboarded) {
+  if (!course || (!preview && (!hasAccess || !onboarded))) {
     return (
       <div className="flex flex-col gap-3">
         <h1 className="font-heading text-2xl font-semibold">
@@ -53,12 +67,15 @@ export function ParticipantCourseDetailPage() {
               : "This course is not assigned to your cohort"}
         </h1>
         <Button asChild variant="outline" size="sm" className="w-fit">
-          <Link to="/participant/courses">Back to courses</Link>
+          <Link to={backPath}>
+            {preview ? "Back to course" : "Back to courses"}
+          </Link>
         </Button>
       </div>
     )
   }
 
+  const firstLesson = course.modules.flatMap((module) => module.lessons)[0]
   const nextLesson = course.modules
     .flatMap((module) => module.lessons)
     .find((lesson) => !lesson.completed)
@@ -66,10 +83,20 @@ export function ParticipantCourseDetailPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {preview ? (
+        <Alert>
+          <AlertTitle>Learner preview</AlertTitle>
+          <AlertDescription>
+            This is how participants see the course. Progress and submissions
+            are not saved in preview.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <Button asChild variant="ghost" size="sm" className="w-fit">
-        <Link to="/participant/courses">
+        <Link to={backPath}>
           <ArrowLeftIcon data-icon="inline-start" />
-          My courses
+          {preview ? "Back to editing" : "My courses"}
         </Link>
       </Button>
 
@@ -104,23 +131,17 @@ export function ParticipantCourseDetailPage() {
               </div>
               <Progress value={course.progress} className="bg-white/20" />
             </div>
-            {nextLesson ? (
+            {nextLesson || firstLesson ? (
               <Button asChild className="w-fit">
                 <Link
-                  to={`/participant/courses/${course.id}/lessons/${nextLesson.id}`}
+                  to={lessonPath((nextLesson ?? firstLesson).id)}
                 >
-                  Continue: {nextLesson.title}
+                  {nextLesson
+                    ? `Continue: ${nextLesson.title}`
+                    : `Open: ${firstLesson.title}`}
                 </Link>
               </Button>
-            ) : (
-              <Button asChild className="w-fit" variant="secondary">
-                <Link
-                  to={`/participant/courses/${course.id}/lessons/${course.modules[0].lessons[0].id}`}
-                >
-                  Review course
-                </Link>
-              </Button>
-            )}
+            ) : null}
           </div>
         </div>
       </motion.div>
@@ -148,7 +169,7 @@ export function ParticipantCourseDetailPage() {
                     return (
                       <Link
                         key={lesson.id}
-                        to={`/participant/courses/${course.id}/lessons/${lesson.id}`}
+                        to={lessonPath(lesson.id)}
                         className="flex items-center justify-between gap-3 rounded-lg border border-border/70 px-3 py-3 transition-colors hover:bg-muted/50"
                       >
                         <div className="flex items-start gap-3">
@@ -192,9 +213,11 @@ export function ParticipantCourseDetailPage() {
               Available for office hours on Fridays. Use live sessions for
               questions on this module.
             </p>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/participant/timetable">View timetable</Link>
-            </Button>
+            {preview ? null : (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/participant/timetable">View timetable</Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>

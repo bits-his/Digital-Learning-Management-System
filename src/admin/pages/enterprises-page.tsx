@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
-import { enterpriseProfiles } from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -13,8 +13,15 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminEnterprisesPage() {
+  const { ready, enterpriseProfiles } = useDemoData()
   const eligible = enterpriseProfiles.filter((item) => item.matchEligible)
   const blocked = enterpriseProfiles.filter((item) => !item.matchEligible)
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading enterprises…</p>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-8">

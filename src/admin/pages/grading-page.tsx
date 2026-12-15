@@ -8,11 +8,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  assignmentSubmissions as seedSubmissions,
-  getAssignmentById,
-  type AssignmentSubmission,
-} from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -23,8 +19,12 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminGradingPage() {
-  const [submissions, setSubmissions] =
-    React.useState<AssignmentSubmission[]>(seedSubmissions)
+  const {
+    ready,
+    assignmentSubmissions: submissions,
+    setAssignmentSubmissions: setSubmissions,
+    getAssignmentById,
+  } = useDemoData()
   const [scores, setScores] = React.useState<Record<string, string>>({})
   const [feedback, setFeedback] = React.useState<Record<string, string>>({})
   const [activeId, setActiveId] = React.useState<string | null>(null)
@@ -35,6 +35,12 @@ export function AdminGradingPage() {
   const focusAssignment = focus
     ? getAssignmentById(focus.assignmentId)
     : undefined
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading grading inbox…</p>
+    )
+  }
 
   function grade(id: string) {
     const scoreValue = Number(scores[id])
@@ -68,7 +74,7 @@ export function AdminGradingPage() {
             ? `${pending.length} submission${pending.length === 1 ? "" : "s"} waiting on you`
             : "Grading inbox is clear"
         }
-        description="Instructors ask one question on login: who needs my attention? Oldest pending work rises first."
+        description="Course assignments land here for manual marking. Quizzes score themselves inside each course."
       />
 
       <JourneyRail
@@ -146,43 +152,99 @@ export function AdminGradingPage() {
                   </p>
                 ) : null}
                 {open ? (
-                  <FieldGroup className="grid gap-3 border-t border-foreground/8 pt-3 sm:grid-cols-[120px_1fr_auto]">
-                    <Field>
-                      <FieldLabel htmlFor={`score-${item.id}`}>Score</FieldLabel>
-                      <Input
-                        id={`score-${item.id}`}
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={scores[item.id] ?? ""}
-                        onChange={(event) =>
-                          setScores((prev) => ({
-                            ...prev,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor={`feedback-${item.id}`}>
-                        Feedback learners will read
-                      </FieldLabel>
-                      <Input
-                        id={`feedback-${item.id}`}
-                        value={feedback[item.id] ?? ""}
-                        onChange={(event) =>
-                          setFeedback((prev) => ({
-                            ...prev,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        placeholder="One concrete next step…"
-                      />
-                    </Field>
-                    <div className="flex items-end">
-                      <Button onClick={() => grade(item.id)}>Save grade</Button>
-                    </div>
-                  </FieldGroup>
+                  <div className="space-y-3 border-t border-foreground/8 pt-3">
+                    {item.answers && item.answers.length > 0 ? (
+                      <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
+                        {(assignment?.questions?.length
+                          ? assignment.questions
+                          : item.answers.map((answer, index) => ({
+                              id: answer.questionId,
+                              prompt: `Question ${index + 1}`,
+                              type: "long_text" as const,
+                              required: true,
+                            }))
+                        ).map((question, index) => {
+                          const answer = item.answers?.find(
+                            (entry) => entry.questionId === question.id
+                          )
+                          return (
+                            <div key={question.id}>
+                              <p className="font-medium">
+                                {index + 1}. {question.prompt}
+                              </p>
+                              <p className="text-muted-foreground">
+                                {answer?.text ||
+                                  answer?.fileName ||
+                                  "No answer"}
+                              </p>
+                            </div>
+                          )
+                        })}
+                        {item.fileName ? (
+                          <p className="border-t border-foreground/8 pt-2">
+                            Supporting file:{" "}
+                            <span className="font-medium">{item.fileName}</span>
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : item.fileName || item.textResponse ? (
+                      <div className="rounded-lg bg-muted/40 p-3 text-sm">
+                        {item.fileName ? (
+                          <p>
+                            File:{" "}
+                            <span className="font-medium">{item.fileName}</span>
+                          </p>
+                        ) : null}
+                        {item.textResponse ? (
+                          <p className={item.fileName ? "mt-2" : undefined}>
+                            <span className="font-medium">Response: </span>
+                            {item.textResponse}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <FieldGroup className="grid gap-3 sm:grid-cols-[120px_1fr_auto]">
+                      <Field>
+                        <FieldLabel htmlFor={`score-${item.id}`}>
+                          Score
+                        </FieldLabel>
+                        <Input
+                          id={`score-${item.id}`}
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={scores[item.id] ?? ""}
+                          onChange={(event) =>
+                            setScores((prev) => ({
+                              ...prev,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor={`feedback-${item.id}`}>
+                          Feedback learners will read
+                        </FieldLabel>
+                        <Input
+                          id={`feedback-${item.id}`}
+                          value={feedback[item.id] ?? ""}
+                          onChange={(event) =>
+                            setFeedback((prev) => ({
+                              ...prev,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="One concrete next step…"
+                        />
+                      </Field>
+                      <div className="flex items-end">
+                        <Button onClick={() => grade(item.id)}>
+                          Save grade
+                        </Button>
+                      </div>
+                    </FieldGroup>
+                  </div>
                 ) : null}
               </WorkRow>
             )

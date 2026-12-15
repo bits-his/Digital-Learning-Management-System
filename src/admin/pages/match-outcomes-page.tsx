@@ -8,10 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  matchOutcomes as seedOutcomes,
-  type MatchOutcome,
-} from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MatchOutcome } from "@/shared/data/mock-matchmaking"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -30,8 +28,8 @@ const RESULT_OPTIONS: MatchOutcome["result"][] = [
 ]
 
 export function AdminMatchOutcomesPage() {
-  const [outcomes, setOutcomes] =
-    React.useState<MatchOutcome[]>(seedOutcomes)
+  const { ready, matchOutcomes: outcomes, setMatchOutcomes: setOutcomes } =
+    useDemoData()
   const [showForm, setShowForm] = React.useState(false)
   const [enterpriseName, setEnterpriseName] = React.useState("")
   const [partnerName, setPartnerName] = React.useState("")
@@ -43,6 +41,10 @@ export function AdminMatchOutcomesPage() {
   const followUps = outcomes.filter(
     (item) => item.result === "Follow-up needed" || item.followUpDate
   )
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading outcomes…</p>
+  }
 
   function addOutcome() {
     if (!enterpriseName.trim() || !partnerName.trim() || !summary.trim()) {

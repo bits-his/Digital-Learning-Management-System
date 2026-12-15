@@ -9,11 +9,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getMentorProfileByUserId,
-  getReportsForMentor,
-  type MentorReport,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -25,11 +21,15 @@ import {
 
 export function MentorReportsPage() {
   const { user } = useAuth()
+  const {
+    ready,
+    getMentorProfileByUserId,
+    getReportsForMentor,
+    setMentorReports,
+  } = useDemoData()
   const profile = getMentorProfileByUserId(user?.id ?? "mentor-1")
   const mentorId = profile?.id ?? "mentor-profile-1"
-  const [reports, setReports] = React.useState<MentorReport[]>(() =>
-    getReportsForMentor(mentorId)
-  )
+  const reports = getReportsForMentor(mentorId)
   const [drafts, setDrafts] = React.useState<
     Record<
       string,
@@ -42,7 +42,7 @@ export function MentorReportsPage() {
 
   function submit(id: string) {
     const draftValues = drafts[id]
-    setReports((prev) =>
+    setMentorReports((prev) =>
       prev.map((report) =>
         report.id === id
           ? {
@@ -60,6 +60,10 @@ export function MentorReportsPage() {
     )
     toast.success("Report submitted for programme review")
     setOpenId(null)
+  }
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading reports…</p>
   }
 
   return (

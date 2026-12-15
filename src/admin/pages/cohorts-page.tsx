@@ -44,7 +44,6 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs"
 import {
-  facilitatorDirectory,
   initials,
   type Cohort,
   type EnrolmentCandidate,
@@ -131,6 +130,7 @@ export function AdminCohortsPage() {
     publishTimetable,
     addTimetableSlot,
     removeTimetableSlot,
+    facilitators,
     cohortMembers,
     cohortOccupancy,
   } = useEnrolment()
@@ -246,10 +246,10 @@ export function AdminCohortsPage() {
   }, [addMembersQuery, unallocated])
 
   const availableDirectoryFacilitators = useMemo(() => {
-    if (!selected) return facilitatorDirectory
+    if (!selected) return facilitators
     const assignedIds = new Set(selected.facilitators.map((f) => f.id))
-    return facilitatorDirectory.filter((f) => !assignedIds.has(f.id))
-  }, [selected])
+    return facilitators.filter((f) => !assignedIds.has(f.id))
+  }, [facilitators, selected])
 
   const slotFacilitatorOptions = useMemo(
     () => selected?.facilitators.map((f) => f.name) ?? [],
@@ -359,21 +359,25 @@ export function AdminCohortsPage() {
     }
   }
 
-  function removeSelectedMembers() {
+  async function removeSelectedMembers() {
     if (!selectedMembers.length) return
-    unallocate(selectedMembers)
-    toast.success(
-      `Removed ${selectedMembers.length} member${selectedMembers.length === 1 ? "" : "s"}`
-    )
-    clearMemberSelection()
+    try {
+      await unallocate(selectedMembers)
+      toast.success(
+        `Removed ${selectedMembers.length} member${selectedMembers.length === 1 ? "" : "s"}`
+      )
+      clearMemberSelection()
+    } catch {
+      toast.error("Could not remove members")
+    }
   }
 
-  function moveSelectedMembers() {
+  async function moveSelectedMembers() {
     if (!moveCohortId || !selectedMembers.length) {
       toast.error("Choose a destination cohort")
       return
     }
-    const result = allocate(selectedMembers, moveCohortId)
+    const result = await allocate(selectedMembers, moveCohortId)
     if (!result.ok) {
       toast.error(result.message)
       return
@@ -409,13 +413,13 @@ export function AdminCohortsPage() {
     setAddMembersPick(addMembersCandidates.map((c) => c.id))
   }
 
-  function handleBulkAddMembers() {
+  async function handleBulkAddMembers() {
     if (!selected) return
     if (!addMembersPick.length) {
       toast.error("Select at least one candidate")
       return
     }
-    const result = allocate(addMembersPick, selected.id)
+    const result = await allocate(addMembersPick, selected.id)
     if (!result.ok) {
       toast.error(result.message)
       return
@@ -425,13 +429,13 @@ export function AdminCohortsPage() {
     resetAddMembersSheet()
   }
 
-  function handleCreateCohort() {
+  async function handleCreateCohort() {
     if (!newCohort.name.trim()) {
       toast.error("Cohort name is required")
       return
     }
     const capacity = Number(newCohort.capacity) || 40
-    const created = createCohort({
+    const created = await createCohort({
       name: newCohort.name.trim(),
       capacity,
       startDate: formatCohortDate(newCohort.startDate),
@@ -467,7 +471,7 @@ export function AdminCohortsPage() {
     })
   }
 
-  function handleAddSlot() {
+  async function handleAddSlot() {
     if (!selected) return
     const time = formatTimeRange(newSlot.startTime, newSlot.endTime)
     if (!newSlot.title.trim() || !time) {
@@ -478,21 +482,25 @@ export function AdminCohortsPage() {
       toast.error("Attach a course to this session")
       return
     }
-    addTimetableSlot({
-      cohortId: selected.id,
-      day: newSlot.day,
-      date: "",
-      time,
-      title: newSlot.title.trim(),
-      type: newSlot.type,
-      courseId: newSlot.courseId,
-      lessonId: newSlot.lessonId || undefined,
-      facilitator: newSlot.facilitator.trim() || "Self-directed",
-      location: newSlot.location,
-    })
-    setSlotOpen(false)
-    resetSlotForm()
-    toast.success("Session added — publish when ready")
+    try {
+      await addTimetableSlot({
+        cohortId: selected.id,
+        day: newSlot.day,
+        date: "",
+        time,
+        title: newSlot.title.trim(),
+        type: newSlot.type,
+        courseId: newSlot.courseId,
+        lessonId: newSlot.lessonId || undefined,
+        facilitator: newSlot.facilitator.trim() || "Self-directed",
+        location: newSlot.location,
+      })
+      setSlotOpen(false)
+      resetSlotForm()
+      toast.success("Session added — publish when ready")
+    } catch {
+      toast.error("Could not add session")
+    }
   }
 
   function resetFacilitatorForm() {
@@ -501,14 +509,14 @@ export function AdminCohortsPage() {
     setCustomFacilitator({ name: "", role: "" })
   }
 
-  function handleAddFacilitator() {
+  async function handleAddFacilitator() {
     if (!selected) return
 
     let facilitator: Facilitator | null = null
 
     if (facilitatorMode === "directory") {
       facilitator =
-        facilitatorDirectory.find((item) => item.id === directoryPickId) ?? null
+        facilitators.find((item) => item.id === directoryPickId) ?? null
       if (!facilitator) {
         toast.error("Choose a facilitator from the directory")
         return
@@ -525,7 +533,7 @@ export function AdminCohortsPage() {
       }
     }
 
-    const result = addFacilitator(selected.id, facilitator)
+    const result = await addFacilitator(selected.id, facilitator)
     if (!result.ok) {
       toast.error(result.message)
       return
@@ -537,8 +545,9 @@ export function AdminCohortsPage() {
 
   function handleRemoveFacilitator(facilitator: Facilitator) {
     if (!selected) return
-    removeFacilitator(selected.id, facilitator.id)
-    toast.message(`${facilitator.name} removed`)
+    void removeFacilitator(selected.id, facilitator.id)
+      .then(() => toast.message(`${facilitator.name} removed`))
+      .catch(() => toast.error("Could not remove facilitator"))
   }
 
   return (
@@ -930,10 +939,17 @@ export function AdminCohortsPage() {
                                           variant="outline"
                                           onClick={(event) => {
                                             event.stopPropagation()
-                                            unallocate([member.id])
-                                            toast.message(
-                                              `${member.name} removed`
-                                            )
+                                            void unallocate([member.id])
+                                              .then(() => {
+                                                toast.message(
+                                                  `${member.name} removed`
+                                                )
+                                              })
+                                              .catch(() => {
+                                                toast.error(
+                                                  "Could not remove member"
+                                                )
+                                              })
                                           }}
                                         >
                                           Remove
@@ -1033,8 +1049,15 @@ export function AdminCohortsPage() {
                                     variant="outline"
                                     onClick={(event) => {
                                       event.stopPropagation()
-                                      unallocate([member.id])
-                                      toast.message(`${member.name} removed`)
+                                      void unallocate([member.id])
+                                        .then(() => {
+                                          toast.message(
+                                            `${member.name} removed`
+                                          )
+                                        })
+                                        .catch(() => {
+                                          toast.error("Could not remove member")
+                                        })
                                     }}
                                   >
                                     Remove
@@ -1199,10 +1222,15 @@ export function AdminCohortsPage() {
                             slots.length === 0 || selected.timetablePublished
                           }
                           onClick={() => {
-                            publishTimetable(selected.id)
-                            toast.success(
-                              `${selected.name} timetable published`
-                            )
+                            void publishTimetable(selected.id)
+                              .then(() => {
+                                toast.success(
+                                  `${selected.name} timetable published`
+                                )
+                              })
+                              .catch(() => {
+                                toast.error("Could not publish timetable")
+                              })
                           }}
                         >
                           Publish schedule
@@ -1325,8 +1353,15 @@ export function AdminCohortsPage() {
                                             variant="outline"
                                             className="shrink-0"
                                             onClick={() => {
-                                              removeTimetableSlot(slot.id)
-                                              toast.message("Session removed")
+                                              void removeTimetableSlot(slot.id)
+                                                .then(() => {
+                                                  toast.message("Session removed")
+                                                })
+                                                .catch(() => {
+                                                  toast.error(
+                                                    "Could not remove session"
+                                                  )
+                                                })
                                             }}
                                           >
                                             <Trash2Icon data-icon="inline-start" />
@@ -1355,10 +1390,13 @@ export function AdminCohortsPage() {
                         className="h-9 rounded-lg border bg-background px-3 text-sm"
                         value={selected.status}
                         onChange={(event) => {
-                          updateCohort(selected.id, {
+                          void updateCohort(selected.id, {
                             status: event.target.value as Cohort["status"],
                           })
-                          toast.success("Cohort status updated")
+                            .then(() => toast.success("Cohort status updated"))
+                            .catch(() =>
+                              toast.error("Could not update cohort status")
+                            )
                         }}
                       >
                         <option value="Planning">Planning</option>
@@ -1384,8 +1422,11 @@ export function AdminCohortsPage() {
                             event.target.value = String(selected.capacity)
                             return
                           }
-                          updateCohort(selected.id, { capacity })
-                          toast.success("Capacity updated")
+                          void updateCohort(selected.id, { capacity })
+                            .then(() => toast.success("Capacity updated"))
+                            .catch(() =>
+                              toast.error("Could not update capacity")
+                            )
                         }}
                       />
                     </div>

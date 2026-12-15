@@ -1,49 +1,56 @@
 import * as React from "react"
 
-import {
-  initialCandidates,
-  initialCohorts,
-  initialTimetable,
-  type Cohort,
-  type EnrolmentCandidate,
-  type Facilitator,
-  type TimetableSlot,
+import * as lms from "@/shared/api/lms-client"
+import { isStaffBootstrap } from "@/shared/api/lms-client"
+import { useAuth } from "@/shared/auth/auth-context"
+import type {
+  Cohort,
+  EnrolmentCandidate,
+  Facilitator,
+  TimetableSlot,
 } from "@/shared/data/mock-enrolment"
 
 type EnrolmentContextValue = {
   candidates: EnrolmentCandidate[]
   cohorts: Cohort[]
   timetable: TimetableSlot[]
-  allocate: (candidateIds: string[], cohortId: string) => {
-    ok: boolean
-    message: string
-  }
-  unallocate: (candidateIds: string[]) => void
-  invite: (candidateIds: string[]) => void
-  activate: (candidateIds: string[]) => void
-  resendInvite: (candidateId: string) => void
+  facilitators: Facilitator[]
+  loading: boolean
+  error: string | null
+  ready: boolean
+  allocate: (
+    candidateIds: string[],
+    cohortId: string
+  ) => Promise<{ ok: boolean; message: string }>
+  unallocate: (candidateIds: string[]) => Promise<void>
+  invite: (candidateIds: string[]) => Promise<void>
+  activate: (candidateIds: string[]) => Promise<void>
+  resendInvite: (candidateId: string) => Promise<void>
   markOnboarding: (
     candidateId: string,
     status: EnrolmentCandidate["onboarding"]
-  ) => void
+  ) => Promise<void>
   createCohort: (input: {
     name: string
     capacity: number
     startDate: string
     endDate: string
     description: string
-  }) => Cohort
-  updateCohort: (cohortId: string, patch: Partial<Cohort>) => void
+  }) => Promise<Cohort>
+  updateCohort: (cohortId: string, patch: Partial<Cohort>) => Promise<void>
   addFacilitator: (
     cohortId: string,
     facilitator: Facilitator
-  ) => { ok: boolean; message: string }
-  removeFacilitator: (cohortId: string, facilitatorId: string) => void
-  publishTimetable: (cohortId: string) => void
+  ) => Promise<{ ok: boolean; message: string }>
+  removeFacilitator: (
+    cohortId: string,
+    facilitatorId: string
+  ) => Promise<void>
+  publishTimetable: (cohortId: string) => Promise<void>
   addTimetableSlot: (
     slot: Omit<TimetableSlot, "id">
-  ) => TimetableSlot
-  removeTimetableSlot: (slotId: string) => void
+  ) => Promise<TimetableSlot>
+  removeTimetableSlot: (slotId: string) => Promise<void>
   cohortMembers: (cohortId: string) => EnrolmentCandidate[]
   cohortOccupancy: (cohortId: string) => {
     enrolled: number
@@ -62,12 +69,82 @@ type EnrolmentContextValue = {
 
 const EnrolmentContext = React.createContext<EnrolmentContextValue | null>(null)
 
+function mergeCandidate(
+  list: EnrolmentCandidate[],
+  updated: EnrolmentCandidate
+): EnrolmentCandidate[] {
+  return list.map((item) => (item.id === updated.id ? updated : item))
+}
+
+function replaceCohort(list: Cohort[], cohort: Cohort): Cohort[] {
+  const exists = list.some((item) => item.id === cohort.id)
+  if (!exists) return [cohort, ...list]
+  return list.map((item) => (item.id === cohort.id ? cohort : item))
+}
+
+const LMS_ROLES = new Set(["admin", "mentor", "participant"])
+
 export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
-  const [candidates, setCandidates] =
-    React.useState<EnrolmentCandidate[]>(initialCandidates)
-  const [cohorts, setCohorts] = React.useState<Cohort[]>(initialCohorts)
-  const [timetable, setTimetable] =
-    React.useState<TimetableSlot[]>(initialTimetable)
+  const { user } = useAuth()
+  const [candidates, setCandidates] = React.useState<EnrolmentCandidate[]>([])
+  const [cohorts, setCohorts] = React.useState<Cohort[]>([])
+  const [timetable, setTimetable] = React.useState<TimetableSlot[]>([])
+  const [facilitators, setFacilitators] = React.useState<Facilitator[]>([])
+  const [loading, setLoading] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const [ready, setReady] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!user || !LMS_ROLES.has(user.role)) {
+      setCandidates([])
+      setCohorts([])
+      setTimetable([])
+      setFacilitators([])
+      setLoading(false)
+      setError(null)
+      setReady(false)
+      return
+    }
+
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    setReady(false)
+
+    void lms
+      .fetchBootstrapCached()
+      .then((data) => {
+        if (cancelled) return
+        if (isStaffBootstrap(data)) {
+          setCandidates(data.candidates)
+          setCohorts(data.cohorts)
+          setTimetable(data.timetable)
+          setFacilitators(data.facilitators ?? [])
+        } else {
+          setCandidates(data.enrolment ? [data.enrolment] : [])
+          setCohorts(data.cohorts ?? [])
+          setTimetable(data.timetable ?? [])
+          setFacilitators([])
+        }
+        setReady(true)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setError(err instanceof Error ? err.message : "Failed to load enrolment.")
+        setCandidates([])
+        setCohorts([])
+        setTimetable([])
+        setFacilitators([])
+        setReady(false)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, user?.role])
 
   const cohortMembers = React.useCallback(
     (cohortId: string) =>
@@ -92,7 +169,7 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
   )
 
   const allocate = React.useCallback(
-    (candidateIds: string[], cohortId: string) => {
+    async (candidateIds: string[], cohortId: string) => {
       const cohort = cohorts.find((item) => item.id === cohortId)
       if (!cohort) {
         return { ok: false, message: "Cohort not found." }
@@ -112,104 +189,61 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setCandidates((prev) =>
-        prev.map((candidate) =>
-          candidateIds.includes(candidate.id)
-            ? { ...candidate, cohortId }
-            : candidate
-        )
-      )
-
-      return {
-        ok: true,
-        message: `Allocated ${candidateIds.length} participant${candidateIds.length === 1 ? "" : "s"} to ${cohort.name}.`,
+      try {
+        const { candidates: next } = await lms.allocate(candidateIds, cohortId)
+        setCandidates(next)
+        return {
+          ok: true,
+          message: `Allocated ${candidateIds.length} participant${candidateIds.length === 1 ? "" : "s"} to ${cohort.name}.`,
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : "Allocation failed.",
+        }
       }
     },
     [candidates, cohortOccupancy, cohorts]
   )
 
-  const unallocate = React.useCallback((candidateIds: string[]) => {
-    setCandidates((prev) =>
-      prev.map((candidate) =>
-        candidateIds.includes(candidate.id)
-          ? {
-              ...candidate,
-              cohortId: null,
-              accountStatus:
-                candidate.accountStatus === "Activated"
-                  ? candidate.accountStatus
-                  : "Pending activation",
-              onboarding:
-                candidate.accountStatus === "Activated"
-                  ? candidate.onboarding
-                  : "Not started",
-            }
-          : candidate
-      )
-    )
+  const unallocate = React.useCallback(async (candidateIds: string[]) => {
+    const { candidates: next } = await lms.unallocate(candidateIds)
+    setCandidates(next)
   }, [])
 
-  const invite = React.useCallback((candidateIds: string[]) => {
-    setCandidates((prev) =>
-      prev.map((candidate) => {
-        if (!candidateIds.includes(candidate.id)) return candidate
-        if (!candidate.cohortId) return candidate
-        if (candidate.accountStatus === "Activated") return candidate
-        return { ...candidate, accountStatus: "Invited" }
-      })
-    )
+  const invite = React.useCallback(async (candidateIds: string[]) => {
+    const { candidates: next } = await lms.invite(candidateIds)
+    setCandidates(next)
   }, [])
 
-  const activate = React.useCallback((candidateIds: string[]) => {
-    setCandidates((prev) =>
-      prev.map((candidate) => {
-        if (!candidateIds.includes(candidate.id)) return candidate
-        if (!candidate.cohortId) return candidate
-        return {
-          ...candidate,
-          accountStatus: "Activated",
-          onboarding:
-            candidate.onboarding === "Complete"
-              ? "Complete"
-              : "In progress",
-        }
-      })
-    )
+  const activate = React.useCallback(async (candidateIds: string[]) => {
+    const { candidates: next } = await lms.activate(candidateIds)
+    setCandidates(next)
   }, [])
 
-  const resendInvite = React.useCallback((candidateId: string) => {
-    setCandidates((prev) =>
-      prev.map((candidate) =>
-        candidate.id === candidateId && candidate.accountStatus === "Invited"
-          ? { ...candidate }
-          : candidate
-      )
-    )
+  const resendInvite = React.useCallback(async (candidateId: string) => {
+    const { candidate } = await lms.resendInvite(candidateId)
+    setCandidates((prev) => mergeCandidate(prev, candidate))
   }, [])
 
   const markOnboarding = React.useCallback(
-    (candidateId: string, status: EnrolmentCandidate["onboarding"]) => {
-      setCandidates((prev) =>
-        prev.map((candidate) =>
-          candidate.id === candidateId
-            ? { ...candidate, onboarding: status }
-            : candidate
-        )
-      )
+    async (candidateId: string, status: EnrolmentCandidate["onboarding"]) => {
+      const { candidate } = await lms.patchOnboarding(candidateId, status)
+      setCandidates((prev) => mergeCandidate(prev, candidate))
     },
     []
   )
 
   const createCohort = React.useCallback(
-    (input: {
+    async (input: {
       name: string
       capacity: number
       startDate: string
       endDate: string
       description: string
     }) => {
-      const cohort: Cohort = {
-        id: `cohort-${Date.now()}`,
+      const { cohort } = await lms.createCohort({
+        id: `cohort-${crypto.randomUUID().slice(0, 8)}`,
         name: input.name,
         capacity: input.capacity,
         startDate: input.startDate,
@@ -219,8 +253,7 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
         programme: "2027 Bootcamp",
         progress: 0,
         timetablePublished: false,
-        facilitators: [],
-      }
+      })
       setCohorts((prev) => [cohort, ...prev])
       return cohort
     },
@@ -228,18 +261,15 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
   )
 
   const updateCohort = React.useCallback(
-    (cohortId: string, patch: Partial<Cohort>) => {
-      setCohorts((prev) =>
-        prev.map((cohort) =>
-          cohort.id === cohortId ? { ...cohort, ...patch } : cohort
-        )
-      )
+    async (cohortId: string, patch: Partial<Cohort>) => {
+      const { cohort } = await lms.updateCohort(cohortId, patch)
+      setCohorts((prev) => replaceCohort(prev, cohort))
     },
     []
   )
 
   const addFacilitator = React.useCallback(
-    (cohortId: string, facilitator: Facilitator) => {
+    async (cohortId: string, facilitator: Facilitator) => {
       const cohort = cohorts.find((item) => item.id === cohortId)
       if (!cohort) {
         return { ok: false, message: "Cohort not found." }
@@ -250,58 +280,45 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
           message: `${facilitator.name} is already on this cohort.`,
         }
       }
-      setCohorts((prev) =>
-        prev.map((item) =>
-          item.id === cohortId
-            ? {
-                ...item,
-                facilitators: [...item.facilitators, facilitator],
-              }
-            : item
+      try {
+        const { cohort: updated } = await lms.addCohortFacilitator(
+          cohortId,
+          facilitator.id
         )
-      )
-      return {
-        ok: true,
-        message: `${facilitator.name} added to ${cohort.name}.`,
+        setCohorts((prev) => replaceCohort(prev, updated))
+        return {
+          ok: true,
+          message: `${facilitator.name} added to ${cohort.name}.`,
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : "Could not add facilitator.",
+        }
       }
     },
     [cohorts]
   )
 
   const removeFacilitator = React.useCallback(
-    (cohortId: string, facilitatorId: string) => {
-      setCohorts((prev) =>
-        prev.map((cohort) =>
-          cohort.id === cohortId
-            ? {
-                ...cohort,
-                facilitators: cohort.facilitators.filter(
-                  (item) => item.id !== facilitatorId
-                ),
-              }
-            : cohort
-        )
+    async (cohortId: string, facilitatorId: string) => {
+      const { cohort } = await lms.removeCohortFacilitator(
+        cohortId,
+        facilitatorId
       )
+      setCohorts((prev) => replaceCohort(prev, cohort))
     },
     []
   )
 
-  const publishTimetable = React.useCallback((cohortId: string) => {
-    setCohorts((prev) =>
-      prev.map((cohort) =>
-        cohort.id === cohortId
-          ? { ...cohort, timetablePublished: true }
-          : cohort
-      )
-    )
+  const publishTimetable = React.useCallback(async (cohortId: string) => {
+    const { cohort } = await lms.publishTimetable(cohortId)
+    setCohorts((prev) => replaceCohort(prev, cohort))
   }, [])
 
   const addTimetableSlot = React.useCallback(
-    (slot: Omit<TimetableSlot, "id">) => {
-      const created: TimetableSlot = {
-        ...slot,
-        id: `tt-${Date.now()}`,
-      }
+    async (slot: Omit<TimetableSlot, "id">) => {
+      const { slot: created } = await lms.createTimetableSlot(slot)
       setTimetable((prev) => [...prev, created])
       setCohorts((prev) =>
         prev.map((cohort) =>
@@ -315,21 +332,20 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
     []
   )
 
-  const removeTimetableSlot = React.useCallback((slotId: string) => {
-    setTimetable((prev) => {
-      const target = prev.find((slot) => slot.id === slotId)
-      if (target) {
-        setCohorts((cohortsPrev) =>
-          cohortsPrev.map((cohort) =>
-            cohort.id === target.cohortId
-              ? { ...cohort, timetablePublished: false }
-              : cohort
-          )
+  const removeTimetableSlot = React.useCallback(async (slotId: string) => {
+    const target = timetable.find((slot) => slot.id === slotId)
+    await lms.deleteTimetableSlot(slotId)
+    setTimetable((prev) => prev.filter((slot) => slot.id !== slotId))
+    if (target) {
+      setCohorts((prev) =>
+        prev.map((cohort) =>
+          cohort.id === target.cohortId
+            ? { ...cohort, timetablePublished: false }
+            : cohort
         )
-      }
-      return prev.filter((slot) => slot.id !== slotId)
-    })
-  }, [])
+      )
+    }
+  }, [timetable])
 
   const stats = React.useMemo(() => {
     const selected = candidates.length
@@ -365,6 +381,10 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
       candidates,
       cohorts,
       timetable,
+      facilitators,
+      loading,
+      error,
+      ready,
       allocate,
       unallocate,
       invite,
@@ -392,9 +412,13 @@ export function EnrolmentProvider({ children }: { children: React.ReactNode }) {
       cohortOccupancy,
       cohorts,
       createCohort,
+      error,
+      facilitators,
       invite,
+      loading,
       markOnboarding,
       publishTimetable,
+      ready,
       removeFacilitator,
       removeTimetableSlot,
       resendInvite,

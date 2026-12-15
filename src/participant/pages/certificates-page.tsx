@@ -3,10 +3,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getCertificatesForParticipant,
-  getParticipantEligibility,
-} from "@/shared/data/mock-certification"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -19,9 +16,20 @@ import {
 export function ParticipantCertificatesPage() {
   const { user } = useAuth()
   const participantId = user?.id ?? "participant-1"
+  const {
+    ready,
+    getParticipantEligibility,
+    getCertificatesForParticipant,
+  } = useDemoData()
   const eligibility = getParticipantEligibility(participantId)
   const certificates = getCertificatesForParticipant(participantId)
   const cert = certificates[0]
+
+  if (!ready || !eligibility) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading certification data…</p>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-8">

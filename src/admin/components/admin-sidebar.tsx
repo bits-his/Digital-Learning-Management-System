@@ -7,7 +7,6 @@ import {
   ChartColumnIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
-  FileSpreadsheetIcon,
   GavelIcon,
   GraduationCapIcon,
   HandshakeIcon,
@@ -94,16 +93,6 @@ const sections: SidebarNavSection[] = [
   {
     label: "Assessment",
     items: [
-      {
-        title: "Assessments",
-        url: "/admin/assessments",
-        icon: FileSpreadsheetIcon,
-      },
-      {
-        title: "Assignments",
-        url: "/admin/assignments",
-        icon: ClipboardCheckIcon,
-      },
       { title: "Grading", url: "/admin/grading", icon: PenLineIcon },
       {
         title: "Performance",

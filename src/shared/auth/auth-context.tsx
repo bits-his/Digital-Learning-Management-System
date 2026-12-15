@@ -1,14 +1,17 @@
 import * as React from "react"
 
 import {
-  findMockUser,
-  MOCK_PASSWORD,
-  mockUsers,
-} from "@/shared/data/mock-users"
+  USER_KEY,
+  clearToken,
+  getToken,
+  invalidateBootstrapCache,
+  login as apiLogin,
+  logout as apiLogout,
+  me as apiMe,
+  register as apiRegister,
+  setToken,
+} from "@/shared/api/lms-client"
 import type { AuthUser, UserRole } from "@/shared/auth/types"
-
-const STORAGE_KEY = "aaiiri-auth-user"
-const APPLICANTS_KEY = "aaiiri-registered-applicants"
 
 type AuthContextValue = {
   user: AuthUser | null
@@ -17,12 +20,14 @@ type AuthContextValue = {
     email: string
     password: string
     role: UserRole
-  }) => { ok: true } | { ok: false; message: string }
+  }) => Promise<{ ok: true } | { ok: false; message: string }>
   registerApplicant: (input: {
     name: string
     email: string
     password: string
-  }) => { ok: true; user: AuthUser } | { ok: false; message: string }
+  }) => Promise<
+    { ok: true; user: AuthUser } | { ok: false; message: string }
+  >
   logout: () => void
 }
 
@@ -30,36 +35,53 @@ const AuthContext = React.createContext<AuthContextValue | null>(null)
 
 function readStoredUser(): AuthUser | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(USER_KEY)
     if (!raw) return null
-    const stored = JSON.parse(raw) as AuthUser
-    const fresh = mockUsers.find((user) => user.id === stored.id)
-    return fresh ?? stored
+    return JSON.parse(raw) as AuthUser
   } catch {
     return null
   }
 }
 
-function readRegisteredApplicants(): AuthUser[] {
-  try {
-    const raw = localStorage.getItem(APPLICANTS_KEY)
-    if (!raw) return []
-    return JSON.parse(raw) as AuthUser[]
-  } catch {
-    return []
-  }
-}
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = React.useState<AuthUser | null>(() => readStoredUser())
+  const [user, setUser] = React.useState<AuthUser | null>(() => {
+    if (!getToken()) return null
+    return readStoredUser()
+  })
 
   const persistUser = React.useCallback((next: AuthUser) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    localStorage.setItem(USER_KEY, JSON.stringify(next))
     setUser(next)
   }, [])
 
+  React.useEffect(() => {
+    const token = getToken()
+    if (!token) {
+      setUser(null)
+      return
+    }
+
+    let cancelled = false
+    void apiMe()
+      .then(({ user: fresh }) => {
+        if (!cancelled) persistUser(fresh)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          clearToken()
+          localStorage.removeItem(USER_KEY)
+          invalidateBootstrapCache()
+          setUser(null)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [persistUser])
+
   const registerApplicant = React.useCallback(
-    ({
+    async ({
       name,
       email,
       password,
@@ -71,50 +93,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!name.trim() || !email.trim() || !password.trim()) {
         return { ok: false as const, message: "All fields are required." }
       }
-      if (password.length < 6) {
+      if (password.length < 8) {
         return {
           ok: false as const,
-          message: "Password must be at least 6 characters.",
+          message: "Password must be at least 8 characters.",
         }
       }
 
-      const applicants = readRegisteredApplicants()
-      const exists = applicants.some(
-        (item) => item.email.toLowerCase() === email.trim().toLowerCase()
-      )
-      if (exists) {
+      try {
+        const { token, user: created } = await apiRegister({
+          name,
+          email,
+          password,
+        })
+        setToken(token)
+        persistUser(created)
+        return { ok: true as const, user: created }
+      } catch (err) {
         return {
           ok: false as const,
-          message: "An applicant account already exists for this email.",
+          message: err instanceof Error ? err.message : "Registration failed.",
         }
       }
-
-      const created: AuthUser = {
-        id: `applicant-${crypto.randomUUID().slice(0, 8)}`,
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        role: "applicant",
-        title: "Applicant",
-        avatar:
-          "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=160&h=160&fit=crop&crop=face",
-      }
-
-      localStorage.setItem(
-        APPLICANTS_KEY,
-        JSON.stringify([...applicants, created])
-      )
-      localStorage.setItem(
-        `aaiiri-applicant-pass:${created.email}`,
-        password
-      )
-      persistUser(created)
-      return { ok: true as const, user: created }
     },
     [persistUser]
   )
 
   const login = React.useCallback(
-    ({
+    async ({
       email,
       password,
       role,
@@ -123,47 +129,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password: string
       role: UserRole
     }) => {
-      if (role === "applicant") {
-        const applicants = readRegisteredApplicants()
-        const match = applicants.find(
-          (item) => item.email.toLowerCase() === email.trim().toLowerCase()
-        )
-        const storedPass = localStorage.getItem(
-          `aaiiri-applicant-pass:${email.trim().toLowerCase()}`
-        )
-        if (!match || storedPass !== password) {
-          return {
-            ok: false as const,
-            message: "Invalid applicant email or password.",
-          }
-        }
-        persistUser(match)
+      try {
+        const { token, user: authed } = await apiLogin({
+          email,
+          password,
+          role,
+        })
+        setToken(token)
+        persistUser(authed)
         return { ok: true as const }
-      }
-
-      if (password !== MOCK_PASSWORD) {
+      } catch (err) {
         return {
           ok: false as const,
-          message: "Invalid email or password.",
+          message: err instanceof Error ? err.message : "Sign-in failed.",
         }
       }
-
-      const match = findMockUser(email, role)
-      if (!match) {
-        return {
-          ok: false as const,
-          message: `No ${role} account found for that email. Try the demo credentials.`,
-        }
-      }
-
-      persistUser(match)
-      return { ok: true as const }
     },
     [persistUser]
   )
 
   const logout = React.useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY)
+    void apiLogout()
+    clearToken()
+    localStorage.removeItem(USER_KEY)
+    invalidateBootstrapCache()
     setUser(null)
   }, [])
 

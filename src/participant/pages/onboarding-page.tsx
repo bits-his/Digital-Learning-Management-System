@@ -15,29 +15,36 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { onboardingSteps } from "@/shared/data/mock-learning"
 import { useAuth } from "@/shared/auth/auth-context"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { useEnrolment } from "@/shared/enrolment/enrolment-context"
 import { useParticipantAccess } from "@/shared/learning/use-participant-access"
 
 export function ParticipantOnboardingPage() {
   const { user } = useAuth()
+  const { onboardingSteps, ready } = useDemoData()
   const { markOnboarding } = useEnrolment()
   const { candidate, cohort, publishedSlots, onboarded } =
     useParticipantAccess()
   const [step, setStep] = useState(0)
   const [done, setDone] = useState(onboarded)
 
-  function next() {
+  if (!ready || onboardingSteps.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading onboarding…</p>
+    )
+  }
+
+  async function next() {
     if (step < onboardingSteps.length - 1) {
       if (candidate && step === 0) {
-        markOnboarding(candidate.id, "In progress")
+        await markOnboarding(candidate.id, "In progress")
       }
       setStep((value) => value + 1)
       return
     }
     if (candidate) {
-      markOnboarding(candidate.id, "Complete")
+      await markOnboarding(candidate.id, "Complete")
     }
     setDone(true)
     toast.success("Onboarding complete — learning access unlocked")

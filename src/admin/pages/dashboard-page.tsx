@@ -2,13 +2,8 @@ import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import {
-  adminApplications,
-  adminSessions,
-  adminStats,
-} from "@/shared/data/mock-admin"
-import { getPendingGrading } from "@/shared/data/mock-assessment"
 import { useAuth } from "@/shared/auth/auth-context"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -19,7 +14,20 @@ import {
 
 export function AdminDashboardPage() {
   const { user } = useAuth()
+  const {
+    ready,
+    adminApplications,
+    adminSessions,
+    adminStats,
+    getPendingGrading,
+  } = useDemoData()
   const pendingGrades = getPendingGrading()
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading programme data…</p>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-8">

@@ -8,14 +8,8 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import {
-  certificationRules,
-  generateCertificateCodes,
-  getParticipantEligibility,
-  issuedCertificates as seedCerts,
-  type CertificateRecord,
-} from "@/shared/data/mock-certification"
-import { enterpriseProfiles } from "@/shared/data/mock-matchmaking"
+import { generateCertificateCodes, type CertificateRecord } from "@/shared/data/mock-certification"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -26,10 +20,20 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminCertificationPage() {
-  const [certs, setCerts] = React.useState<CertificateRecord[]>(seedCerts)
-  const [selectedEnterpriseId, setSelectedEnterpriseId] = React.useState(
-    enterpriseProfiles[0]?.id ?? ""
-  )
+  const {
+    ready,
+    certificationRules,
+    enterpriseProfiles,
+    issuedCertificates: certs,
+    setIssuedCertificates: setCerts,
+    getParticipantEligibility,
+  } = useDemoData()
+  const [selectedEnterpriseId, setSelectedEnterpriseId] = React.useState("")
+  React.useEffect(() => {
+    if (enterpriseProfiles[0]?.id && !selectedEnterpriseId) {
+      setSelectedEnterpriseId(enterpriseProfiles[0].id)
+    }
+  }, [enterpriseProfiles, selectedEnterpriseId])
   const [showIssue, setShowIssue] = React.useState(false)
 
   const enterprise = enterpriseProfiles.find(
@@ -45,6 +49,12 @@ export function AdminCertificationPage() {
           item.status === "Issued"
       )
     : false
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading certification…</p>
+    )
+  }
 
   function issueCertificate() {
     if (!enterprise || !eligibility) return

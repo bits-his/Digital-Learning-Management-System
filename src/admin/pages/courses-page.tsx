@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { motion } from "motion/react"
 import { toast } from "sonner"
 import {
   BookOpenIcon,
   FilePenLineIcon,
+  ImageIcon,
   PlusIcon,
   SearchIcon,
+  UploadIcon,
   UsersIcon,
   XIcon,
 } from "lucide-react"
@@ -25,26 +27,67 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
+import * as lms from "@/shared/api/lms-client"
 import { useEnrolment } from "@/shared/enrolment/enrolment-context"
 import { useLearning } from "@/shared/learning/learning-context"
 import { adminCourseStatus } from "@/shared/data/mock-learning"
 
 type StatusFilter = "all" | "Published" | "Draft"
 
+const COURSE_DURATIONS = [
+  "1 week",
+  "2 weeks",
+  "3 weeks",
+  "4 weeks",
+  "5 weeks",
+  "6 weeks",
+  "8 weeks",
+  "Self-paced",
+] as const
+
+const COVER_MAX_BYTES = 5 * 1024 * 1024
+
+function validateCoverFile(
+  file: File
+): { ok: true } | { ok: false; message: string } {
+  if (!file.type.startsWith("image/")) {
+    return {
+      ok: false,
+      message: "Choose an image file (JPG, PNG, WebP, or GIF).",
+    }
+  }
+  if (file.size <= 0) {
+    return { ok: false, message: "File is empty." }
+  }
+  if (file.size > COVER_MAX_BYTES) {
+    return { ok: false, message: "Cover image must be 5MB or smaller." }
+  }
+  return { ok: true }
+}
+
 export function AdminCoursesPage() {
-  const { cohorts, cohortOccupancy } = useEnrolment()
+  const { cohorts, cohortOccupancy, facilitators } = useEnrolment()
   const { courses, createCourse, stats } = useLearning()
+  const coverInputRef = useRef<HTMLInputElement>(null)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [createOpen, setCreateOpen] = useState(false)
   const [title, setTitle] = useState("")
   const [shortTitle, setShortTitle] = useState("")
   const [description, setDescription] = useState("")
-  const [facilitator, setFacilitator] = useState("")
-  const [facilitatorTitle, setFacilitatorTitle] = useState("")
-  const [duration, setDuration] = useState("3 weeks")
+  const [facilitatorId, setFacilitatorId] = useState("")
+  const [duration, setDuration] = useState<string>("3 weeks")
+  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [coverPreview, setCoverPreview] = useState("")
+  const [coverError, setCoverError] = useState("")
+  const [saving, setSaving] = useState(false)
   const [cohortIds, setCohortIds] = useState<string[]>([])
   const [cohortToAdd, setCohortToAdd] = useState("")
+
+  const selectedFacilitator = useMemo(
+    () => facilitators.find((item) => item.id === facilitatorId),
+    [facilitators, facilitatorId]
+  )
 
   const overviewStats = [
     {
@@ -116,15 +159,39 @@ export function AdminCoursesPage() {
       })
   }, [courses, cohorts, cohortOccupancy])
 
+  function clearCover() {
+    if (coverPreview) URL.revokeObjectURL(coverPreview)
+    setCoverFile(null)
+    setCoverPreview("")
+    setCoverError("")
+    if (coverInputRef.current) coverInputRef.current.value = ""
+  }
+
   function resetCreate() {
     setTitle("")
     setShortTitle("")
     setDescription("")
-    setFacilitator("")
-    setFacilitatorTitle("")
+    setFacilitatorId("")
     setDuration("3 weeks")
+    clearCover()
     setCohortIds([])
     setCohortToAdd("")
+    setSaving(false)
+  }
+
+  function handleCoverChange(fileList: FileList | null) {
+    const file = fileList?.[0]
+    if (!file) return
+    const result = validateCoverFile(file)
+    if (!result.ok) {
+      clearCover()
+      setCoverError(result.message)
+      return
+    }
+    if (coverPreview) URL.revokeObjectURL(coverPreview)
+    setCoverError("")
+    setCoverFile(file)
+    setCoverPreview(URL.createObjectURL(file))
   }
 
   function addCohortFromSelect() {
@@ -133,23 +200,45 @@ export function AdminCoursesPage() {
     setCohortToAdd("")
   }
 
-  function handleCreate() {
+  async function handleCreate() {
     if (!title.trim()) {
       toast.error("Add a course title")
       return
     }
-    const course = createCourse({
-      title,
-      shortTitle,
-      description,
-      facilitator,
-      facilitatorTitle,
-      duration,
-      cohortIds,
-    })
-    toast.success(`${course.shortTitle} created as draft`)
-    setCreateOpen(false)
-    resetCreate()
+    if (!selectedFacilitator) {
+      toast.error("Choose a facilitator")
+      return
+    }
+    if (!duration) {
+      toast.error("Choose a course duration")
+      return
+    }
+    if (!coverFile) {
+      toast.error("Upload a cover image")
+      return
+    }
+    setSaving(true)
+    try {
+      const uploaded = await lms.uploadCourseCover(coverFile)
+      const course = await createCourse({
+        title,
+        shortTitle,
+        description,
+        facilitator: selectedFacilitator.name,
+        facilitatorTitle: selectedFacilitator.role,
+        duration,
+        cohortIds,
+        coverImage: uploaded.url,
+      })
+      toast.success(`${course.shortTitle} created as draft`)
+      setCreateOpen(false)
+      resetCreate()
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not create course"
+      )
+      setSaving(false)
+    }
   }
 
   return (
@@ -389,32 +478,103 @@ export function AdminCoursesPage() {
                 onChange={(event) => setDescription(event.target.value)}
               />
             </div>
+            <div className="grid gap-2">
+              <Label>Cover image</Label>
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={(event) =>
+                  void handleCoverChange(event.target.files)
+                }
+              />
+              {coverPreview ? (
+                <div className="overflow-hidden rounded-xl border">
+                  <div className="relative aspect-[16/9]">
+                    <img
+                      src={coverPreview}
+                      alt=""
+                      className="absolute inset-0 size-full object-cover"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
+                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <ImageIcon className="size-3.5" />
+                      {coverFile?.name ?? "Cover ready"}
+                    </p>
+                    <div className="flex gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => coverInputRef.current?.click()}
+                      >
+                        Replace
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={clearCover}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground transition hover:border-foreground/30 hover:bg-muted/30"
+                  onClick={() => coverInputRef.current?.click()}
+                >
+                  <UploadIcon className="size-5" />
+                  <span>Upload course cover</span>
+                  <span className="text-xs">JPG, PNG, or WebP · max 5MB</span>
+                </button>
+              )}
+              {coverError ? (
+                <p className="text-sm text-destructive">{coverError}</p>
+              ) : null}
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="course-fac">Facilitator</Label>
-                <Input
+                <select
                   id="course-fac"
-                  value={facilitator}
-                  onChange={(event) => setFacilitator(event.target.value)}
-                />
+                  className="h-9 rounded-lg border bg-background px-2 text-sm"
+                  value={facilitatorId}
+                  onChange={(event) => setFacilitatorId(event.target.value)}
+                >
+                  <option value="">Select facilitator…</option>
+                  {facilitators.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedFacilitator ? (
+                  <p className="text-xs text-muted-foreground">
+                    {selectedFacilitator.role}
+                  </p>
+                ) : null}
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="course-duration">Duration</Label>
-                <Input
+                <select
                   id="course-duration"
+                  className="h-9 rounded-lg border bg-background px-2 text-sm"
                   value={duration}
                   onChange={(event) => setDuration(event.target.value)}
-                />
+                >
+                  {COURSE_DURATIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="course-role">Facilitator title</Label>
-              <Input
-                id="course-role"
-                value={facilitatorTitle}
-                onChange={(event) => setFacilitatorTitle(event.target.value)}
-                placeholder="Lead Facilitator · Trade"
-              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="create-cohort">Assign cohort</Label>
@@ -470,10 +630,16 @@ export function AdminCoursesPage() {
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setCreateOpen(false)}
+              disabled={saving}
+            >
               Cancel
             </Button>
-            <Button onClick={handleCreate}>Create draft</Button>
+            <Button onClick={handleCreate} disabled={saving}>
+              {saving ? "Creating…" : "Create draft"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

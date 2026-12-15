@@ -4,13 +4,8 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  computeReadinessScore,
-  getEnterpriseByParticipant,
-  loadReadinessItems,
-  saveReadinessItems,
-  type ReadinessItem,
-} from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { ReadinessItem } from "@/shared/data/mock-matchmaking"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -24,10 +19,20 @@ import {
 export function ParticipantReadinessPage() {
   const { user } = useAuth()
   const participantId = user?.id ?? "participant-1"
+  const {
+    ready,
+    getEnterpriseByParticipant,
+    loadReadinessItems,
+    saveReadiness,
+    computeReadinessScore,
+  } = useDemoData()
   const enterprise = getEnterpriseByParticipant(participantId)
-  const [items, setItems] = React.useState<ReadinessItem[]>(() =>
-    loadReadinessItems(participantId)
-  )
+  const [items, setItems] = React.useState<ReadinessItem[]>([])
+  React.useEffect(() => {
+    if (!ready) return
+    setItems(loadReadinessItems(participantId))
+  }, [ready, loadReadinessItems, participantId])
+
   const score = computeReadinessScore(items)
   const pending = items.filter((item) => item.status !== "Completed")
   const matchReady = score >= 75
@@ -42,7 +47,7 @@ export function ParticipantReadinessPage() {
           return { ...item, status: "Completed" as const }
         return item
       })
-      saveReadinessItems(participantId, next)
+      void saveReadiness(participantId, next)
       const nextScore = computeReadinessScore(next)
       if (nextScore >= 75) {
         toast.success("Readiness unlocked matchmaking (75+)")
@@ -51,6 +56,12 @@ export function ParticipantReadinessPage() {
       }
       return next
     })
+  }
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading readiness checklist…</p>
+    )
   }
 
   return (

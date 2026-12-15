@@ -2,15 +2,8 @@ import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getParticipantSubmissions,
-  getParticipantPerformance,
-} from "@/shared/data/mock-assessment"
-import {
-  getAllocationsForParticipant,
-  getSessionsForParticipant,
-} from "@/shared/data/mock-mentorship"
 import { participantCourseStatus } from "@/shared/data/mock-learning"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -25,6 +18,13 @@ import { useParticipantAccess } from "@/shared/learning/use-participant-access"
 export function ParticipantDashboardPage() {
   const { user } = useAuth()
   const { courses, publishedSlots, cohort, onboarded } = useParticipantAccess()
+  const {
+    ready,
+    getParticipantSubmissions,
+    getParticipantPerformance,
+    getAllocationsForParticipant,
+    getSessionsForParticipant,
+  } = useDemoData()
   const participantId = user?.id ?? "participant-1"
   const submissions = getParticipantSubmissions(participantId)
   const performance = getParticipantPerformance(participantId)
@@ -39,6 +39,12 @@ export function ParticipantDashboardPage() {
     courses.find((course) => course.progress > 0 && course.progress < 100) ??
     courses[0]
   const nextSlot = publishedSlots[0]
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading your dashboard…</p>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -90,8 +96,8 @@ export function ParticipantDashboardPage() {
         <NextMove
           title="Finish your open assignment"
           detail="Evidence beats intention. Submit what’s in progress so facilitators can grade you."
-          cta="Open assignments"
-          to="/participant/assignments"
+          cta="Open courses"
+          to="/participant/courses"
           tone="attention"
         />
       ) : nextSession ? (
@@ -112,8 +118,8 @@ export function ParticipantDashboardPage() {
         <NextMove
           title="Take a quick quiz while you’re warm"
           detail="Short checks lock learning into your performance record."
-          cta="Open quizzes"
-          to="/participant/quizzes"
+          cta="Open courses"
+          to="/participant/courses"
         />
       )}
 

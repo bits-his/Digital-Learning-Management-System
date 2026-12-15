@@ -5,37 +5,49 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { verifyCertificate } from "@/shared/api/lms-client"
 import { BrandMark } from "@/shared/components/brand-mark"
-import {
-  findCertificateByVerification,
-  type CertificateRecord,
-} from "@/shared/data/mock-certification"
+import type { CertificateRecord } from "@/shared/data/mock-certification"
 import { StatusLabel } from "@/shared/components/work-row"
 
 export function VerifyCertificatePage() {
   const [params] = useSearchParams()
   const initial = params.get("code") ?? ""
   const [code, setCode] = React.useState(initial)
-  const [result, setResult] = React.useState<CertificateRecord | null>(
-    initial ? findCertificateByVerification(initial) ?? null : null
-  )
-  const [searched, setSearched] = React.useState(Boolean(initial))
+  const [result, setResult] = React.useState<CertificateRecord | null>(null)
+  const [searched, setSearched] = React.useState(false)
+  const [loading, setLoading] = React.useState(false)
 
-  function verify(event?: React.FormEvent) {
+  async function verify(event?: React.FormEvent) {
     event?.preventDefault()
-    const found = findCertificateByVerification(code)
-    setResult(found ?? null)
+    const trimmed = code.trim()
+    if (!trimmed) {
+      toast.error("Enter a certificate or verification code")
+      return
+    }
+    setLoading(true)
     setSearched(true)
-    if (found) toast.success("Certificate verified")
-    else toast.error("No matching issued certificate")
+    try {
+      const { certificate } = await verifyCertificate(trimmed)
+      setResult(certificate)
+      toast.success("Certificate verified")
+    } catch {
+      setResult(null)
+      toast.error("No matching issued certificate")
+    } finally {
+      setLoading(false)
+    }
   }
 
   React.useEffect(() => {
-    if (initial) {
-      setCode(initial)
-      setResult(findCertificateByVerification(initial) ?? null)
-      setSearched(true)
-    }
+    if (!initial) return
+    setCode(initial)
+    setLoading(true)
+    setSearched(true)
+    void verifyCertificate(initial)
+      .then(({ certificate }) => setResult(certificate))
+      .catch(() => setResult(null))
+      .finally(() => setLoading(false))
   }, [initial])
 
   return (
@@ -76,8 +88,8 @@ export function VerifyCertificatePage() {
                 placeholder="e.g. VERIFY-CS-10482-KX9"
               />
             </Field>
-            <Button type="submit" size="lg">
-              Verify
+            <Button type="submit" size="lg" disabled={loading}>
+              {loading ? "Checking…" : "Verify"}
             </Button>
           </form>
 
@@ -88,8 +100,12 @@ export function VerifyCertificatePage() {
               className="font-medium text-primary underline-offset-2 hover:underline"
               onClick={() => {
                 setCode("VERIFY-CS-10482-KX9")
-                setResult(findCertificateByVerification("VERIFY-CS-10482-KX9") ?? null)
-                setSearched(true)
+                void verifyCertificate("VERIFY-CS-10482-KX9")
+                  .then(({ certificate }) => {
+                    setResult(certificate)
+                    setSearched(true)
+                  })
+                  .catch(() => setResult(null))
               }}
             >
               VERIFY-CS-10482-KX9

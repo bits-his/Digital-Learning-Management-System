@@ -70,7 +70,7 @@ export function LoginPage() {
             </p>
           </div>
           <p className="mt-4 text-center text-xs text-white/60">
-            Frontend prototype — demo accounts only, no live backend yet.
+            Connected to the AAIIRI LMS API — demo accounts available above.
           </p>
         </div>
       </div>

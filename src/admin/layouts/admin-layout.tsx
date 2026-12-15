@@ -93,6 +93,12 @@ const titles: Record<string, { title: string; subtitle: string }> = {
 }
 
 function resolveMeta(pathname: string) {
+  if (pathname.includes("/preview")) {
+    return {
+      title: "Learner preview",
+      subtitle: "See the course as participants do",
+    }
+  }
   if (pathname.startsWith("/admin/courses/")) {
     return {
       title: "Course curriculum",

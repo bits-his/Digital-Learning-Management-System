@@ -1,10 +1,5 @@
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getAllocationsForParticipant,
-  getSessionsForParticipant,
-  mentorProfiles,
-  participantQuestionPrompts,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { MentorshipChat } from "@/shared/components/mentorship-chat"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
@@ -18,6 +13,13 @@ import {
 export function ParticipantMentorshipPage() {
   const { user } = useAuth()
   const participantId = user?.id ?? "participant-1"
+  const {
+    ready,
+    mentorProfiles,
+    participantQuestionPrompts,
+    getAllocationsForParticipant,
+    getSessionsForParticipant,
+  } = useDemoData()
   const allocations = getAllocationsForParticipant(participantId)
   const sessions = getSessionsForParticipant(participantId)
   const allocation = allocations[0]
@@ -26,6 +28,12 @@ export function ParticipantMentorshipPage() {
     : undefined
   const upcoming = sessions.find((item) => item.status === "Scheduled")
   const completed = sessions.filter((item) => item.status === "Completed")
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading mentorship…</p>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -160,8 +168,8 @@ export function ParticipantMentorshipPage() {
         <NextMove
           title="Nothing to discuss yet"
           detail="While you wait for a mentor, keep building evidence through assignments and quizzes."
-          cta="Continue assessments"
-          to="/participant/assignments"
+          cta="Continue courses"
+          to="/participant/courses"
         />
       )}
     </div>

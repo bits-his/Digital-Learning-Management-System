@@ -1,11 +1,7 @@
-import * as React from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import {
-  mentorReports as seedReports,
-  type MentorReport,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -15,8 +11,16 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminMentorReportsPage() {
-  const [reports, setReports] = React.useState<MentorReport[]>(seedReports)
+  const {
+    ready,
+    mentorReports: reports,
+    setMentorReports: setReports,
+  } = useDemoData()
   const waiting = reports.filter((item) => item.status === "Submitted")
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading reports…</p>
+  }
 
   return (
     <div className="flex flex-col gap-8">

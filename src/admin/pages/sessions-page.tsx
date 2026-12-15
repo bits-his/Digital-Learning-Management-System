@@ -8,9 +8,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { adminSessions } from "@/shared/data/mock-admin"
+import { useDemoData } from "@/shared/data/demo-data-context"
 
 export function AdminSessionsPage() {
+  const { ready, adminSessions } = useDemoData()
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading sessions…</p>
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>

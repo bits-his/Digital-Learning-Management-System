@@ -8,6 +8,14 @@ import {
   isBusinessComplete,
   isPersonalComplete,
 } from "@/shared/data/applications/gamification"
+import {
+  createApplication,
+  fetchCollections,
+  listApplications,
+  putCollection,
+  updateApplication,
+} from "@/shared/api/lms-client"
+import { useAuth } from "@/shared/auth/auth-context"
 import { seedState } from "@/shared/data/applications/seed"
 import type {
   ApplicationDocument,
@@ -28,9 +36,12 @@ import {
   emptyPersonal,
 } from "@/shared/data/applications/types"
 
-const STORAGE_KEY = "aaiiri-applications-state"
-
 export const STATUS_LOOKUP_KEY = "aaiiri-status-lookup-id"
+
+type ApplicationsMeta = Pick<
+  ApplicationsState,
+  "criteria" | "deadline" | "audit"
+>
 
 type ApplicationsContextValue = {
   state: ApplicationsState
@@ -73,20 +84,6 @@ function normalizeApplication(app: ApplicationRecord): ApplicationRecord {
     ...app,
     personal: { ...emptyPersonal(), ...app.personal },
     business: { ...emptyBusiness(), ...app.business },
-  }
-}
-
-function readState(): ApplicationsState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return structuredClone(seedState)
-    const parsed = JSON.parse(raw) as ApplicationsState
-    return {
-      ...parsed,
-      applications: parsed.applications.map(normalizeApplication),
-    }
-  } catch {
-    return structuredClone(seedState)
   }
 }
 
@@ -136,36 +133,105 @@ export function ApplicationsProvider({
 }: {
   children: React.ReactNode
 }) {
-  const [state, setState] = React.useState<ApplicationsState>(() => readState())
+  const { isAuthenticated } = useAuth()
+  const [state, setState] = React.useState<ApplicationsState>(() => ({
+    applications: [],
+    criteria: structuredClone(seedState.criteria),
+    deadline: structuredClone(seedState.deadline),
+    audit: [],
+  }))
+
+  const persistMeta = React.useCallback((meta: ApplicationsMeta) => {
+    void putCollection("applicationsState", meta).catch(() => {
+      toast.error("Failed to save programme settings.")
+    })
+  }, [])
+
+  const persistApplication = React.useCallback((app: ApplicationRecord) => {
+    void updateApplication(app.id, {
+      status: app.status,
+      payload: app,
+    }).catch(() => {
+      toast.error("Failed to save application.")
+    })
+  }, [])
 
   React.useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  }, [state])
+    if (!isAuthenticated) {
+      setState({
+        applications: [],
+        criteria: structuredClone(seedState.criteria),
+        deadline: structuredClone(seedState.deadline),
+        audit: [],
+      })
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const [{ applications: rows }, { collections }] = await Promise.all([
+          listApplications(),
+          fetchCollections(["applicationsState"]),
+        ])
+        if (cancelled) return
+        const meta = collections.applicationsState as ApplicationsMeta | undefined
+        setState({
+          applications: rows.map((row) =>
+            normalizeApplication(row.payload as ApplicationRecord)
+          ),
+          criteria: meta?.criteria ?? structuredClone(seedState.criteria),
+          deadline: meta?.deadline ?? structuredClone(seedState.deadline),
+          audit: meta?.audit ?? [],
+        })
+      } catch {
+        if (!cancelled) {
+          toast.error("Could not load applications from the server.")
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated])
 
   const patchApplication = React.useCallback(
     (id: string, updater: (app: ApplicationRecord) => ApplicationRecord) => {
-      setState((prev) => ({
-        ...prev,
-        applications: prev.applications.map((app) =>
-          app.id === id ? updater(app) : app
-        ),
-      }))
+      setState((prev) => {
+        let nextApp: ApplicationRecord | null = null
+        const applications = prev.applications.map((app) => {
+          if (app.id !== id) return app
+          nextApp = updater(app)
+          return nextApp
+        })
+        if (nextApp) persistApplication(nextApp)
+        return { ...prev, applications }
+      })
     },
-    []
+    [persistApplication]
   )
 
-  const appendAudit = React.useCallback((event: Omit<AuditEvent, "id">) => {
-    setState((prev) => ({
-      ...prev,
-      audit: [
-        {
-          ...event,
-          id: `audit-${crypto.randomUUID().slice(0, 8)}`,
-        },
-        ...prev.audit,
-      ],
-    }))
-  }, [])
+  const appendAudit = React.useCallback(
+    (event: Omit<AuditEvent, "id">) => {
+      setState((prev) => {
+        const audit = [
+          {
+            ...event,
+            id: `audit-${crypto.randomUUID().slice(0, 8)}`,
+          },
+          ...prev.audit,
+        ]
+        persistMeta({
+          criteria: prev.criteria,
+          deadline: prev.deadline,
+          audit,
+        })
+        return { ...prev, audit }
+      })
+    },
+    [persistMeta]
+  )
 
   const getApplication = React.useCallback(
     (id: string) => state.applications.find((app) => app.id === id),
@@ -245,6 +311,11 @@ export function ApplicationsProvider({
         ...prev,
         applications: [created, ...prev.applications],
       }))
+      void createApplication(created as unknown as Record<string, unknown>).catch(
+        () => {
+          toast.error("Failed to create application draft.")
+        }
+      )
       return created
     },
     [state.applications]
@@ -433,15 +504,35 @@ export function ApplicationsProvider({
     [appendAudit, patchApplication]
   )
 
-  const updateCriteria = React.useCallback((criteria: ScoringCriterion[]) => {
-    setState((prev) => ({ ...prev, criteria }))
-    toast.success("Criteria updated")
-  }, [])
+  const updateCriteria = React.useCallback(
+    (criteria: ScoringCriterion[]) => {
+      setState((prev) => {
+        persistMeta({
+          criteria,
+          deadline: prev.deadline,
+          audit: prev.audit,
+        })
+        return { ...prev, criteria }
+      })
+      toast.success("Criteria updated")
+    },
+    [persistMeta]
+  )
 
-  const updateDeadline = React.useCallback((deadline: DeadlineConfig) => {
-    setState((prev) => ({ ...prev, deadline }))
-    toast.success("Deadline updated")
-  }, [])
+  const updateDeadline = React.useCallback(
+    (deadline: DeadlineConfig) => {
+      setState((prev) => {
+        persistMeta({
+          criteria: prev.criteria,
+          deadline,
+          audit: prev.audit,
+        })
+        return { ...prev, deadline }
+      })
+      toast.success("Deadline updated")
+    },
+    [persistMeta]
+  )
 
   const weightedScore = React.useCallback(
     (app: ApplicationRecord) => {

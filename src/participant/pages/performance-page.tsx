@@ -2,13 +2,7 @@ import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getAssignmentById,
-  getParticipantPerformance,
-  getParticipantQuizAttempts,
-  getParticipantSubmissions,
-  getQuizById,
-} from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -27,9 +21,23 @@ import {
 export function ParticipantPerformancePage() {
   const { user } = useAuth()
   const participantId = user?.id ?? "participant-1"
+  const {
+    ready,
+    getParticipantPerformance,
+    getParticipantSubmissions,
+    getParticipantQuizAttempts,
+    getAssignmentById,
+    getQuizById,
+  } = useDemoData()
   const performance = getParticipantPerformance(participantId)
   const submissions = getParticipantSubmissions(participantId)
   const attempts = getParticipantQuizAttempts(participantId)
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading performance data…</p>
+    )
+  }
 
   if (!performance) {
     return (
@@ -41,8 +49,8 @@ export function ParticipantPerformancePage() {
         <NextMove
           title="Start with an assignment"
           detail="Submit your first piece of work to unlock scored feedback here."
-          cta="Go to assignments"
-          to="/participant/assignments"
+          cta="Go to courses"
+          to="/participant/courses"
         />
       </div>
     )
@@ -91,8 +99,8 @@ export function ParticipantPerformancePage() {
           label="On track"
           title="Every competency meets its target"
           detail="Keep submitting on time so this record stays investor-ready."
-          cta="Continue assignments"
-          to="/participant/assignments"
+          cta="Continue in courses"
+          to="/participant/courses"
         />
       )}
 
@@ -127,7 +135,7 @@ export function ParticipantPerformancePage() {
         <div className="flex items-center justify-between gap-3">
           <SectionLabel>Recent grades & feedback</SectionLabel>
           <Button asChild variant="outline" size="sm">
-            <Link to="/participant/assignments">Open assignments</Link>
+            <Link to="/participant/courses">Open courses</Link>
           </Button>
         </div>
         <WorkList>

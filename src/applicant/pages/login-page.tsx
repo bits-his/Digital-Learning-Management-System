@@ -18,9 +18,9 @@ export function ApplicantLoginPage() {
     return <Navigate to="/apply/form" replace />
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    const result = login({ email, password, role: "applicant" })
+    const result = await login({ email, password, role: "applicant" })
     if (!result.ok) {
       setError(result.message)
       toast.error(result.message)

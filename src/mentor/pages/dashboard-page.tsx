@@ -2,12 +2,7 @@ import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getAllocationsForMentor,
-  getMentorProfileByUserId,
-  getReportsForMentor,
-  getSessionsForMentor,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -19,6 +14,13 @@ import {
 
 export function MentorDashboardPage() {
   const { user } = useAuth()
+  const {
+    ready,
+    getMentorProfileByUserId,
+    getAllocationsForMentor,
+    getSessionsForMentor,
+    getReportsForMentor,
+  } = useDemoData()
   const profile = getMentorProfileByUserId(user?.id ?? "mentor-1")
   const mentorId = profile?.id ?? "mentor-profile-1"
   const mentees = getAllocationsForMentor(mentorId).filter(
@@ -30,6 +32,10 @@ export function MentorDashboardPage() {
   const pendingReports = getReportsForMentor(mentorId).filter(
     (item) => item.status === "Draft"
   )
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading mentor hub…</p>
+  }
 
   return (
     <div className="flex flex-col gap-8">

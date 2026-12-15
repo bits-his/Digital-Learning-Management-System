@@ -8,11 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  partnerProfiles as seedPartners,
-  type PartnerProfile,
-  type PartnerType,
-} from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { PartnerProfile, PartnerType } from "@/shared/data/mock-matchmaking"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -22,8 +19,8 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminPartnersPage() {
-  const [partners, setPartners] =
-    React.useState<PartnerProfile[]>(seedPartners)
+  const { ready, partnerProfiles: partners, setPartnerProfiles: setPartners } =
+    useDemoData()
   const [showForm, setShowForm] = React.useState(false)
   const [type, setType] = React.useState<PartnerType>("Investor")
   const [name, setName] = React.useState("")
@@ -34,6 +31,10 @@ export function AdminPartnersPage() {
     (item) => filter === "All" || item.type === filter
   )
   const active = partners.filter((item) => item.status === "Active").length
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading partners…</p>
+  }
 
   function addPartner() {
     if (!name.trim()) {

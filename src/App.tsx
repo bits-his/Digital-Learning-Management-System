@@ -5,11 +5,13 @@ import { AdminAllocationsPage } from "@/admin/pages/allocations-page"
 import { AdminAnalyticsPage } from "@/admin/pages/analytics-page"
 import { AdminApplicationDetailPage } from "@/admin/pages/application-detail-page"
 import { AdminApplicationsPage } from "@/admin/pages/applications-page"
-import { AdminAssessmentsPage } from "@/admin/pages/assessments-page"
-import { AdminAssignmentsPage } from "@/admin/pages/admin-assignments-page"
 import { AdminCertificationPage } from "@/admin/pages/certification-page"
 import { AdminCohortsPage } from "@/admin/pages/cohorts-page"
 import { AdminCourseDetailPage } from "@/admin/pages/course-detail-page"
+import {
+  AdminCoursePreviewPage,
+  AdminLessonPreviewPage,
+} from "@/admin/pages/course-preview-page"
 import { AdminCoursesPage } from "@/admin/pages/courses-page"
 import { AdminDashboardPage } from "@/admin/pages/dashboard-page"
 import { AdminEnrolmentPage } from "@/admin/pages/enrolment-page"
@@ -41,7 +43,6 @@ import { MentorMenteesPage } from "@/mentor/pages/mentees-page"
 import { MentorReportsPage } from "@/mentor/pages/reports-page"
 import { MentorSessionsPage } from "@/mentor/pages/sessions-page"
 import { ParticipantLayout } from "@/participant/layouts/participant-layout"
-import { ParticipantAssignmentsPage } from "@/participant/pages/assignments-page"
 import { ParticipantCertificatesPage } from "@/participant/pages/certificates-page"
 import { ParticipantCourseDetailPage } from "@/participant/pages/course-detail-page"
 import { ParticipantCoursesPage } from "@/participant/pages/courses-page"
@@ -52,7 +53,6 @@ import { ParticipantOnboardingPage } from "@/participant/pages/onboarding-page"
 import { ParticipantOpportunitiesPage } from "@/participant/pages/opportunities-page"
 import { ParticipantPerformancePage } from "@/participant/pages/performance-page"
 import { ParticipantProfilePage } from "@/participant/pages/profile-page"
-import { ParticipantQuizzesPage } from "@/participant/pages/quizzes-page"
 import { ParticipantReadinessPage } from "@/participant/pages/readiness-page"
 import { ParticipantSessionsPage } from "@/participant/pages/sessions-page"
 import { ParticipantTimetablePage } from "@/participant/pages/timetable-page"
@@ -114,9 +114,23 @@ export function App() {
                   path="courses/:courseId"
                   element={<AdminCourseDetailPage />}
                 />
+                <Route
+                  path="courses/:courseId/preview"
+                  element={<AdminCoursePreviewPage />}
+                />
+                <Route
+                  path="courses/:courseId/preview/lessons/:lessonId"
+                  element={<AdminLessonPreviewPage />}
+                />
                 <Route path="sessions" element={<AdminSessionsPage />} />
-                <Route path="assessments" element={<AdminAssessmentsPage />} />
-                <Route path="assignments" element={<AdminAssignmentsPage />} />
+                <Route
+                  path="assessments"
+                  element={<Navigate to="/admin/courses" replace />}
+                />
+                <Route
+                  path="assignments"
+                  element={<Navigate to="/admin/courses" replace />}
+                />
                 <Route path="grading" element={<AdminGradingPage />} />
                 <Route path="performance" element={<AdminPerformancePage />} />
                 <Route path="mentors" element={<AdminMentorsPage />} />
@@ -168,9 +182,12 @@ export function App() {
                 <Route path="sessions" element={<ParticipantSessionsPage />} />
                 <Route
                   path="assignments"
-                  element={<ParticipantAssignmentsPage />}
+                  element={<Navigate to="/participant/courses" replace />}
                 />
-                <Route path="quizzes" element={<ParticipantQuizzesPage />} />
+                <Route
+                  path="quizzes"
+                  element={<Navigate to="/participant/courses" replace />}
+                />
                 <Route
                   path="performance"
                   element={<ParticipantPerformancePage />}

@@ -8,10 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  mentorshipSessions as seedSessions,
-  type MentorshipSession,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MentorshipSession } from "@/shared/data/mock-mentorship"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -21,8 +19,11 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminMentorshipSessionsPage() {
-  const [sessions, setSessions] =
-    React.useState<MentorshipSession[]>(seedSessions)
+  const {
+    ready,
+    mentorshipSessions: sessions,
+    setMentorshipSessions: setSessions,
+  } = useDemoData()
   const [mentorName, setMentorName] = React.useState("")
   const [participantName, setParticipantName] = React.useState("")
   const [date, setDate] = React.useState("")
@@ -30,6 +31,10 @@ export function AdminMentorshipSessionsPage() {
   const [showForm, setShowForm] = React.useState(false)
 
   const scheduled = sessions.filter((item) => item.status === "Scheduled")
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading sessions…</p>
+  }
 
   function schedule() {
     if (

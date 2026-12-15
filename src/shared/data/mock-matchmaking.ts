@@ -261,34 +261,6 @@ export const readinessItemsForParticipant: ReadinessItem[] = [
   },
 ]
 
-const READINESS_STORAGE_KEY = "aaiiri-readiness-items"
-
-export function loadReadinessItems(participantId: string): ReadinessItem[] {
-  try {
-    const raw = localStorage.getItem(`${READINESS_STORAGE_KEY}:${participantId}`)
-    if (!raw) return readinessItemsForParticipant.map((item) => ({ ...item }))
-    return JSON.parse(raw) as ReadinessItem[]
-  } catch {
-    return readinessItemsForParticipant.map((item) => ({ ...item }))
-  }
-}
-
-export function saveReadinessItems(
-  participantId: string,
-  items: ReadinessItem[]
-) {
-  localStorage.setItem(
-    `${READINESS_STORAGE_KEY}:${participantId}`,
-    JSON.stringify(items)
-  )
-}
-
-export function isMatchUnlocked(participantId: string) {
-  const enterprise = getEnterpriseByParticipant(participantId)
-  if (enterprise?.matchEligible) return true
-  return computeReadinessScore(loadReadinessItems(participantId)) >= 75
-}
-
 export const matchRequests: MatchRequest[] = [
   {
     id: "match-1",

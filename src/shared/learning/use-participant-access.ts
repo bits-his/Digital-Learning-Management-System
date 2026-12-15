@@ -31,11 +31,15 @@ export function useParticipantAccess() {
   )
 
   const publishedSlots = React.useMemo(() => {
-    if (!candidate?.cohortId || !cohort?.timetablePublished) return []
+    if (!candidate?.cohortId) return []
+    const publishGate =
+      cohort?.timetablePublished ??
+      (user?.role === "participant" ? true : false)
+    if (!publishGate) return []
     return timetable
       .filter((slot) => slot.cohortId === candidate.cohortId)
       .sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time))
-  }, [candidate?.cohortId, cohort?.timetablePublished, timetable])
+  }, [candidate?.cohortId, cohort?.timetablePublished, timetable, user?.role])
 
   const onboarded = candidate?.onboarding === "Complete"
   const activated = candidate?.accountStatus === "Activated"

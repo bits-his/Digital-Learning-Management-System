@@ -5,11 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getMentorProfileByUserId,
-  getSessionsForMentor,
-  type MentorshipSession,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -21,19 +17,27 @@ import {
 
 export function MentorSessionsPage() {
   const { user } = useAuth()
+  const {
+    ready,
+    getMentorProfileByUserId,
+    getSessionsForMentor,
+    setMentorshipSessions,
+  } = useDemoData()
   const profile = getMentorProfileByUserId(user?.id ?? "mentor-1")
   const mentorId = profile?.id ?? "mentor-profile-1"
-  const [sessions, setSessions] = React.useState<MentorshipSession[]>(() =>
-    getSessionsForMentor(mentorId)
-  )
+  const sessions = getSessionsForMentor(mentorId)
   const [feedback, setFeedback] = React.useState<Record<string, string>>({})
   const [notes, setNotes] = React.useState<Record<string, string>>({})
   const [activeId, setActiveId] = React.useState<string | null>(null)
 
   const next = sessions.find((item) => item.status === "Scheduled")
 
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading sessions…</p>
+  }
+
   function complete(id: string) {
-    setSessions((prev) =>
+    setMentorshipSessions((prev) =>
       prev.map((session) =>
         session.id === id
           ? {

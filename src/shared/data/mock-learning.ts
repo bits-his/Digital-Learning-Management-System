@@ -1,10 +1,16 @@
-export type LessonType = "video" | "document" | "resource" | "quiz"
+export type LessonType =
+  | "video"
+  | "document"
+  | "resource"
+  | "quiz"
+  | "assignment"
 
 export const lessonTypeLabels: Record<LessonType, string> = {
   video: "Video",
-  document: "Document",
+  document: "Write",
   resource: "Resource",
   quiz: "Quiz",
+  assignment: "Assignment",
 }
 
 export function lessonTypeLabel(type: LessonType) {
@@ -21,6 +27,29 @@ export type QuizQuestion = {
   prompt: string
   options: QuizOption[]
   correctOptionId: string
+  /** Marks awarded when the learner picks the correct option. Defaults to 1. */
+  marks?: number
+}
+
+export function quizQuestionMarks(question: QuizQuestion) {
+  const marks = Number(question.marks)
+  return Number.isFinite(marks) && marks > 0 ? marks : 1
+}
+
+export function quizTotalMarks(questions: QuizQuestion[]) {
+  return questions.reduce((sum, question) => sum + quizQuestionMarks(question), 0)
+}
+
+export function quizEarnedMarks(
+  questions: QuizQuestion[],
+  answers: Record<string, string>
+) {
+  return questions.reduce((sum, question) => {
+    if (answers[question.id] === question.correctOptionId) {
+      return sum + quizQuestionMarks(question)
+    }
+    return sum
+  }, 0)
 }
 
 export type LessonMedia = {
@@ -31,6 +60,27 @@ export type LessonMedia = {
   url: string
   validated: boolean
   validationMessage?: string
+}
+
+export type AssignmentQuestionType = "short_text" | "long_text" | "file"
+
+export type AssignmentQuestion = {
+  id: string
+  prompt: string
+  type: AssignmentQuestionType
+  required: boolean
+}
+
+export type LessonAssignment = {
+  /** ISO date string (YYYY-MM-DD) or display-friendly due date */
+  dueAt: string
+  maxScore: number
+  brief: string
+  /** Optional overall instructions shown to the learner */
+  instructions?: string
+  /** Optional supporting upload in addition to question answers */
+  allowFileUpload: boolean
+  questions: AssignmentQuestion[]
 }
 
 export type Lesson = {
@@ -47,6 +97,7 @@ export type Lesson = {
     passingScore: number
     questions: QuizQuestion[]
   }
+  assignment?: LessonAssignment
 }
 
 export type Module = {
@@ -278,7 +329,9 @@ const lesson = (
         ? "Download and review the reading pack. Highlight sections relevant to your market."
         : type === "quiz"
           ? "Complete the short knowledge check to unlock the next module."
-          : "Use these templates and checklists as you prepare your submission.",
+          : type === "assignment"
+            ? "Read the brief, prepare your evidence, and submit before the due date."
+            : "Use these templates and checklists as you prepare your submission.",
   resourceUrl: "#",
 })
 
@@ -481,6 +534,53 @@ export const learningCourses: Course[] = [
             false,
             "Facilitator-led selection of priority markets."
           ),
+          {
+            ...lesson(
+              "l8",
+              "Export readiness checklist",
+              "assignment",
+              "45 min",
+              false,
+              "Submit your completed export readiness checklist for facilitator review."
+            ),
+            assignment: {
+              dueAt: "2027-02-10",
+              maxScore: 100,
+              brief:
+                "Complete the export readiness checklist for your primary product line, including compliance, packaging, and logistics notes.",
+              allowFileUpload: true,
+              instructions:
+                "Answer every question. Upload your completed checklist as supporting evidence.",
+              questions: [
+                {
+                  id: "aq-2-1",
+                  prompt:
+                    "Which product line are you assessing for export readiness?",
+                  type: "short_text",
+                  required: true,
+                },
+                {
+                  id: "aq-2-2",
+                  prompt:
+                    "List your top three readiness gaps (compliance, packaging, or logistics).",
+                  type: "long_text",
+                  required: true,
+                },
+                {
+                  id: "aq-2-3",
+                  prompt: "What is your next concrete action in the next 30 days?",
+                  type: "short_text",
+                  required: true,
+                },
+                {
+                  id: "aq-2-4",
+                  prompt: "Upload your completed export readiness checklist.",
+                  type: "file",
+                  required: true,
+                },
+              ],
+            },
+          },
         ],
       },
     ],
@@ -555,6 +655,53 @@ export const learningCourses: Course[] = [
             false,
             "Template to capture your top three trade opportunities."
           ),
+          {
+            ...lesson(
+              "l6",
+              "Market access brief — North America",
+              "assignment",
+              "90 min",
+              false,
+              "Prepare and submit a market access brief for facilitator marking."
+            ),
+            assignment: {
+              dueAt: "2027-02-14",
+              maxScore: 100,
+              brief:
+                "Prepare a 2–3 page market access brief covering demand signals, channels, and regulatory considerations for North America.",
+              allowFileUpload: true,
+              instructions:
+                "Answer each prompt, then attach your full brief PDF/DOCX.",
+              questions: [
+                {
+                  id: "aq-3-1",
+                  prompt:
+                    "Which North American segment are you targeting first, and why?",
+                  type: "long_text",
+                  required: true,
+                },
+                {
+                  id: "aq-3-2",
+                  prompt: "Name two demand signals that support this corridor.",
+                  type: "long_text",
+                  required: true,
+                },
+                {
+                  id: "aq-3-3",
+                  prompt:
+                    "What regulatory or standards risk is most important for your product?",
+                  type: "short_text",
+                  required: true,
+                },
+                {
+                  id: "aq-3-4",
+                  prompt: "Upload your market access brief (PDF or Word).",
+                  type: "file",
+                  required: true,
+                },
+              ],
+            },
+          },
         ],
       },
     ],
@@ -621,6 +768,54 @@ export const learningCourses: Course[] = [
             false,
             "Score your draft against the investment rubric."
           ),
+          {
+            ...lesson(
+              "l5",
+              "Draft investor pitch deck",
+              "assignment",
+              "120 min",
+              false,
+              "Submit your investor pitch deck for facilitator scoring and feedback."
+            ),
+            assignment: {
+              dueAt: "2027-02-21",
+              maxScore: 100,
+              brief:
+                "Submit a 10–12 slide investor pitch deck covering problem, solution, market, traction, and ask.",
+              allowFileUpload: true,
+              instructions:
+                "Answer the reflection questions and upload your deck.",
+              questions: [
+                {
+                  id: "aq-4-1",
+                  prompt:
+                    "In one sentence, what problem does your venture solve?",
+                  type: "short_text",
+                  required: true,
+                },
+                {
+                  id: "aq-4-2",
+                  prompt:
+                    "What traction evidence will you lead with in the deck?",
+                  type: "long_text",
+                  required: true,
+                },
+                {
+                  id: "aq-4-3",
+                  prompt:
+                    "What open questions do you want facilitator feedback on?",
+                  type: "long_text",
+                  required: false,
+                },
+                {
+                  id: "aq-4-4",
+                  prompt: "Upload your 10–12 slide investor pitch deck.",
+                  type: "file",
+                  required: true,
+                },
+              ],
+            },
+          },
         ],
       },
     ],

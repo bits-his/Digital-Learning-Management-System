@@ -2,11 +2,8 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import {
-  matchRequests as seedMatches,
-  type MatchRequest,
-  type MatchStage,
-} from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MatchStage } from "@/shared/data/mock-matchmaking"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -27,7 +24,8 @@ function stageTone(
 }
 
 export function AdminMatchmakingPage() {
-  const [matches, setMatches] = React.useState<MatchRequest[]>(seedMatches)
+  const { ready, matchRequests: matches, setMatchRequests: setMatches } =
+    useDemoData()
   const [filter, setFilter] = React.useState<"action" | "all">("action")
 
   const actionable = matches.filter((item) =>
@@ -35,6 +33,12 @@ export function AdminMatchmakingPage() {
   )
   const visible = filter === "action" ? actionable : matches
   const next = actionable.sort((a, b) => b.fitScore - a.fitScore)[0]
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading matchmaking…</p>
+    )
+  }
 
   function setStage(id: string, stage: MatchStage, message: string) {
     setMatches((prev) =>

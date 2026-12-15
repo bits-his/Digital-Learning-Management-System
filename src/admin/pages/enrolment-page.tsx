@@ -224,12 +224,12 @@ export function AdminEnrolmentPage() {
     setMobileSelecting(true)
   }
 
-  function runAllocate(ids: string[], cohortId: string) {
+  async function runAllocate(ids: string[], cohortId: string) {
     if (!cohortId) {
       toast.error("Choose a cohort first")
       return
     }
-    const result = allocate(ids, cohortId)
+    const result = await allocate(ids, cohortId)
     if (!result.ok) {
       toast.error(result.message)
       return
@@ -238,7 +238,7 @@ export function AdminEnrolmentPage() {
     clearSelection()
   }
 
-  function runInvite(ids: string[]) {
+  async function runInvite(ids: string[]) {
     const eligible = candidates.filter(
       (candidate) =>
         ids.includes(candidate.id) &&
@@ -249,14 +249,18 @@ export function AdminEnrolmentPage() {
       toast.error("Allocate a cohort before sending invites")
       return
     }
-    invite(eligible.map((candidate) => candidate.id))
-    toast.success(
-      `Invite sent to ${eligible.length} participant${eligible.length === 1 ? "" : "s"}`
-    )
-    clearSelection()
+    try {
+      await invite(eligible.map((candidate) => candidate.id))
+      toast.success(
+        `Invite sent to ${eligible.length} participant${eligible.length === 1 ? "" : "s"}`
+      )
+      clearSelection()
+    } catch {
+      toast.error("Could not send invites")
+    }
   }
 
-  function runActivate(ids: string[]) {
+  async function runActivate(ids: string[]) {
     const eligible = candidates.filter(
       (candidate) =>
         ids.includes(candidate.id) &&
@@ -267,11 +271,15 @@ export function AdminEnrolmentPage() {
       toast.error("Nothing to activate — allocate and invite first")
       return
     }
-    activate(eligible.map((candidate) => candidate.id))
-    toast.success(
-      `Activated ${eligible.length} account${eligible.length === 1 ? "" : "s"}`
-    )
-    clearSelection()
+    try {
+      await activate(eligible.map((candidate) => candidate.id))
+      toast.success(
+        `Activated ${eligible.length} account${eligible.length === 1 ? "" : "s"}`
+      )
+      clearSelection()
+    } catch {
+      toast.error("Could not activate accounts")
+    }
   }
 
   function runPrimary(candidate: EnrolmentCandidate) {
@@ -281,15 +289,18 @@ export function AdminEnrolmentPage() {
       return
     }
     if (action === "invite") {
-      runInvite([candidate.id])
+      void runInvite([candidate.id])
       return
     }
     if (action === "activate") {
-      runActivate([candidate.id])
+      void runActivate([candidate.id])
       return
     }
-    markOnboarding(candidate.id, "Complete")
-    toast.success(`${candidate.name} marked as onboarded`)
+    void markOnboarding(candidate.id, "Complete")
+      .then(() => {
+        toast.success(`${candidate.name} marked as onboarded`)
+      })
+      .catch(() => toast.error("Could not update onboarding"))
   }
 
   const summaryCards = [
@@ -818,11 +829,14 @@ export function AdminEnrolmentPage() {
                     onChange={(event) => {
                       const value = event.target.value
                       if (!value) {
-                        unallocate([active.id])
-                        toast.message("Removed from cohort")
+                        void unallocate([active.id])
+                          .then(() => toast.message("Removed from cohort"))
+                          .catch(() =>
+                            toast.error("Could not remove from cohort")
+                          )
                         return
                       }
-                      runAllocate([active.id], value)
+                      void runAllocate([active.id], value)
                     }}
                   >
                     <option value="">Unallocated</option>
@@ -903,8 +917,11 @@ export function AdminEnrolmentPage() {
                     <Button
                       variant="outline"
                       onClick={() => {
-                        resendInvite(active.id)
-                        toast.success(`Invite resent to ${active.email}`)
+                        void resendInvite(active.id)
+                          .then(() => {
+                            toast.success(`Invite resent to ${active.email}`)
+                          })
+                          .catch(() => toast.error("Could not resend invite"))
                       }}
                     >
                       Resend invite
@@ -918,8 +935,13 @@ export function AdminEnrolmentPage() {
                 active.onboarding !== "Complete" ? (
                   <Button
                     onClick={() => {
-                      markOnboarding(active.id, "Complete")
-                      toast.success("Onboarding marked complete")
+                      void markOnboarding(active.id, "Complete")
+                        .then(() => {
+                          toast.success("Onboarding marked complete")
+                        })
+                        .catch(() =>
+                          toast.error("Could not update onboarding")
+                        )
                     }}
                   >
                     Mark onboarding complete

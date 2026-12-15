@@ -9,9 +9,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { participantSessions } from "@/shared/data/mock-participant"
+import { useDemoData } from "@/shared/data/demo-data-context"
 
 export function ParticipantSessionsPage() {
+  const { ready, participantSessions } = useDemoData()
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading sessions…</p>
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>

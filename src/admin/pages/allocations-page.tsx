@@ -8,11 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  mentorshipAllocations as seedAllocations,
-  mentorProfiles,
-  type MentorshipAllocation,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MentorshipAllocation } from "@/shared/data/mock-mentorship"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -23,12 +20,27 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminAllocationsPage() {
-  const [allocations, setAllocations] =
-    React.useState<MentorshipAllocation[]>(seedAllocations)
-  const [mentorId, setMentorId] = React.useState(mentorProfiles[0]?.id ?? "")
+  const {
+    ready,
+    mentorProfiles,
+    mentorshipAllocations: allocations,
+    setMentorshipAllocations: setAllocations,
+  } = useDemoData()
+  const [mentorId, setMentorId] = React.useState("")
+  React.useEffect(() => {
+    if (mentorProfiles[0]?.id && !mentorId) {
+      setMentorId(mentorProfiles[0].id)
+    }
+  }, [mentorProfiles, mentorId])
   const [participantName, setParticipantName] = React.useState("")
   const [focusArea, setFocusArea] = React.useState("")
   const [showForm, setShowForm] = React.useState(false)
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading allocations…</p>
+    )
+  }
 
   function allocate() {
     const mentor = mentorProfiles.find((item) => item.id === mentorId)

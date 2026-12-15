@@ -3,15 +3,8 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getEnterpriseByParticipant,
-  getMeetingsForEnterprise,
-  getMatchesForEnterprise,
-  isMatchUnlocked,
-  matchOutcomes,
-  partnerProfiles,
-  type MatchRequest,
-} from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MatchRequest } from "@/shared/data/mock-matchmaking"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -23,10 +16,19 @@ import {
 
 export function ParticipantOpportunitiesPage() {
   const { user } = useAuth()
-  const enterprise = getEnterpriseByParticipant(user?.id ?? "participant-1")
-  const [matches, setMatches] = React.useState<MatchRequest[]>(() =>
-    enterprise ? getMatchesForEnterprise(enterprise.id) : []
-  )
+  const participantId = user?.id ?? "participant-1"
+  const {
+    ready,
+    getEnterpriseByParticipant,
+    getMeetingsForEnterprise,
+    getMatchesForEnterprise,
+    isMatchUnlocked,
+    matchOutcomes,
+    partnerProfiles,
+    setMatchRequests,
+  } = useDemoData()
+  const enterprise = getEnterpriseByParticipant(participantId)
+  const matches = enterprise ? getMatchesForEnterprise(enterprise.id) : []
   const [tab, setTab] = React.useState<"partners" | "requests" | "meetings" | "outcomes">(
     "partners"
   )
@@ -39,7 +41,7 @@ export function ParticipantOpportunitiesPage() {
         (item) => item.enterpriseName === enterprise.businessName
       )
     : []
-  const eligible = isMatchUnlocked(user?.id ?? "participant-1")
+  const eligible = isMatchUnlocked(participantId)
   const recommendedPartners = partnerProfiles.filter(
     (item) => item.status === "Active"
   )
@@ -70,9 +72,15 @@ export function ParticipantOpportunitiesPage() {
       requestedBy: "participant",
       requestedAt: "Today",
     }
-    setMatches((prev) => [next, ...prev])
+    setMatchRequests((prev) => [next, ...prev])
     setTab("requests")
     toast.success(`Request sent to programme for ${partner.name}`)
+  }
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading opportunities…</p>
+    )
   }
 
   return (

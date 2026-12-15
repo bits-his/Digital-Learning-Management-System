@@ -5,11 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getAssignmentById,
-  getParticipantSubmissions,
-  type AssignmentSubmission,
-} from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { AssignmentSubmission } from "@/shared/data/mock-assessment"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -33,9 +30,13 @@ function statusTone(
 export function ParticipantAssignmentsPage() {
   const { user } = useAuth()
   const participantId = user?.id ?? "participant-1"
-  const [items, setItems] = React.useState<AssignmentSubmission[]>(() =>
-    getParticipantSubmissions(participantId)
-  )
+  const {
+    ready,
+    getParticipantSubmissions,
+    getAssignmentById,
+    setAssignmentSubmissions,
+  } = useDemoData()
+  const items = getParticipantSubmissions(participantId)
   const [files, setFiles] = React.useState<Record<string, File | null>>({})
   const [expanded, setExpanded] = React.useState<string | null>(null)
   const fileInputRefs = React.useRef<Record<string, HTMLInputElement | null>>(
@@ -50,6 +51,12 @@ export function ParticipantAssignmentsPage() {
     : undefined
   const graded = items.filter((item) => item.status === "Graded").length
 
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading assignments…</p>
+    )
+  }
+
   function formatBytes(size: number) {
     if (size < 1024) return `${size} B`
     if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
@@ -63,7 +70,7 @@ export function ParticipantAssignmentsPage() {
       return
     }
 
-    setItems((prev) =>
+    setAssignmentSubmissions((prev) =>
       prev.map((item) =>
         item.id === id
           ? {

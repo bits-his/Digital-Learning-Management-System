@@ -280,8 +280,6 @@ export type MentorshipMessage = {
   kind?: "guidance" | "question" | "reply"
 }
 
-const THREAD_STORAGE_KEY = "aaiiri-mentorship-threads"
-
 export const seedMentorshipMessages: MentorshipMessage[] = [
   {
     id: "msg-1",
@@ -347,62 +345,6 @@ export const seedMentorshipMessages: MentorshipMessage[] = [
     kind: "question",
   },
 ]
-
-function readStoredThreads(): MentorshipMessage[] {
-  try {
-    const raw = localStorage.getItem(THREAD_STORAGE_KEY)
-    if (!raw) return []
-    return JSON.parse(raw) as MentorshipMessage[]
-  } catch {
-    return []
-  }
-}
-
-function writeStoredThreads(messages: MentorshipMessage[]) {
-  localStorage.setItem(THREAD_STORAGE_KEY, JSON.stringify(messages))
-}
-
-export function getThreadMessages(allocationId: string): MentorshipMessage[] {
-  const stored = readStoredThreads().filter(
-    (item) => item.allocationId === allocationId
-  )
-  const seed = seedMentorshipMessages.filter(
-    (item) => item.allocationId === allocationId
-  )
-  const seedIds = new Set(seed.map((item) => item.id))
-  const extras = stored.filter((item) => !seedIds.has(item.id))
-  return [...seed, ...extras].sort((a, b) => a.sentAt.localeCompare(b.sentAt))
-}
-
-export function appendThreadMessage(
-  message: Omit<MentorshipMessage, "id" | "sentAt"> & {
-    id?: string
-    sentAt?: string
-  }
-): MentorshipMessage {
-  const next: MentorshipMessage = {
-    id: message.id ?? `msg-${Date.now()}`,
-    allocationId: message.allocationId,
-    author: message.author,
-    authorName: message.authorName,
-    body: message.body,
-    kind: message.kind,
-    sentAt:
-      message.sentAt ??
-      new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }).format(new Date()) + " WAT",
-  }
-
-  const stored = readStoredThreads()
-  writeStoredThreads([...stored, next])
-  return next
-}
 
 export const mentorGuidancePrompts = [
   "Here’s what to improve before our next session:",

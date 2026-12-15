@@ -2,12 +2,7 @@ import * as React from "react"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import { getParticipantPerformance } from "@/shared/data/mock-assessment"
-import {
-  getAllocationsForMentor,
-  getMentorProfileByUserId,
-  mentorGuidancePrompts,
-} from "@/shared/data/mock-mentorship"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { MentorshipChat } from "@/shared/components/mentorship-chat"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -19,6 +14,13 @@ import { cn } from "@/lib/utils"
 
 export function MentorMenteesPage() {
   const { user } = useAuth()
+  const {
+    ready,
+    mentorGuidancePrompts,
+    getMentorProfileByUserId,
+    getAllocationsForMentor,
+    getParticipantPerformance,
+  } = useDemoData()
   const profile = getMentorProfileByUserId(user?.id ?? "mentor-1")
   const mentorId = profile?.id ?? "mentor-profile-1"
   const mentees = getAllocationsForMentor(mentorId)
@@ -36,6 +38,10 @@ export function MentorMenteesPage() {
       .filter((item) => item.score < item.target)
       .sort((a, b) => a.score - b.score)
       .slice(0, 3) ?? []
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading mentees…</p>
+  }
 
   return (
     <div className="flex flex-col gap-8">

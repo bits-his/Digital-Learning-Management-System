@@ -27,8 +27,14 @@ export function ApplicantRegisterPage() {
     return <Navigate to="/apply/form" replace />
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
+
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.")
+      toast.error("Password must be at least 8 characters.")
+      return
+    }
 
     const existingApp = findByEmailOrId(email)
     if (existingApp) {
@@ -39,7 +45,7 @@ export function ApplicantRegisterPage() {
       return
     }
 
-    const result = registerApplicant({ name, email, password })
+    const result = await registerApplicant({ name, email, password })
     if (!result.ok) {
       setError(result.message)
       toast.error(result.message)

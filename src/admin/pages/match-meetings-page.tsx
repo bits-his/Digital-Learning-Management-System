@@ -8,10 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  matchMeetings as seedMeetings,
-  type MatchMeeting,
-} from "@/shared/data/mock-matchmaking"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { MatchMeeting } from "@/shared/data/mock-matchmaking"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
 import {
@@ -21,9 +19,13 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminMatchMeetingsPage() {
-  const [meetings, setMeetings] =
-    React.useState<MatchMeeting[]>(seedMeetings)
+  const { ready, matchMeetings: meetings, setMatchMeetings: setMeetings } =
+    useDemoData()
   const [showForm, setShowForm] = React.useState(false)
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading meetings…</p>
+  }
   const [enterpriseName, setEnterpriseName] = React.useState("")
   const [partnerName, setPartnerName] = React.useState("")
   const [date, setDate] = React.useState("")

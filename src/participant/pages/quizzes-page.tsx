@@ -3,12 +3,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/shared/auth/auth-context"
-import {
-  getParticipantQuizAttempts,
-  getQuizById,
-  quizzes,
-  type QuizAttempt,
-} from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -21,9 +16,14 @@ import {
 export function ParticipantQuizzesPage() {
   const { user } = useAuth()
   const participantId = user?.id ?? "participant-1"
-  const [attempts, setAttempts] = React.useState<QuizAttempt[]>(() =>
-    getParticipantQuizAttempts(participantId)
-  )
+  const {
+    ready,
+    quizzes,
+    getParticipantQuizAttempts,
+    getQuizById,
+    setQuizAttempts,
+  } = useDemoData()
+  const attempts = getParticipantQuizAttempts(participantId)
   const [activeQuizId, setActiveQuizId] = React.useState<string | null>(null)
   const [answers, setAnswers] = React.useState<Record<string, number>>({})
 
@@ -54,7 +54,7 @@ export function ParticipantQuizzesPage() {
     ).length
     const score = Math.round((correct / activeQuiz.questions.length) * 100)
 
-    setAttempts((prev) => {
+    setQuizAttempts((prev) => {
       const existing = prev.find((item) => item.quizId === activeQuiz.id)
       if (existing) {
         return prev.map((item) =>
@@ -89,6 +89,10 @@ export function ParticipantQuizzesPage() {
     )
     setActiveQuizId(null)
     setAnswers({})
+  }
+
+  if (!ready) {
+    return <p className="text-sm text-muted-foreground">Loading quizzes…</p>
   }
 
   if (activeQuiz) {

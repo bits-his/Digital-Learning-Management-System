@@ -8,11 +8,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  quizzes,
-  type AssessmentStatus,
-  type Quiz,
-} from "@/shared/data/mock-assessment"
+import { useDemoData } from "@/shared/data/demo-data-context"
+import type { AssessmentStatus, Quiz } from "@/shared/data/mock-assessment"
 import { JourneyRail } from "@/shared/components/journey-rail"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
 import { PageIntro } from "@/shared/components/page-intro"
@@ -23,10 +20,16 @@ import {
 } from "@/shared/components/work-row"
 
 export function AdminAssessmentsPage() {
-  const [items, setItems] = React.useState<Quiz[]>(quizzes)
+  const { ready, quizzes: items, setQuizzes: setItems } = useDemoData()
   const [title, setTitle] = React.useState("")
   const [module, setModule] = React.useState("")
   const [showCreate, setShowCreate] = React.useState(false)
+
+  if (!ready) {
+    return (
+      <p className="text-sm text-muted-foreground">Loading assessments…</p>
+    )
+  }
 
   const drafts = items.filter((item) => item.status === "Draft")
   const published = items.filter((item) => item.status === "Published")
