@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { PageLayout } from "@/shared/components/page-layout"
 import { useApplications } from "@/shared/data/applications/applications-context"
 import type { ApplicationStatus } from "@/shared/data/applications/types"
 
@@ -30,16 +31,8 @@ export function AdminApplicationsPage() {
   )
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">
-            Application review
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Screen, score, and progress applicants through selection.
-          </p>
-        </div>
+    <PageLayout variant="bare">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Select value={status} onValueChange={setStatus}>
           <SelectTrigger className="w-48">
             <SelectValue placeholder="Filter status" />
@@ -99,6 +92,6 @@ export function AdminApplicationsPage() {
           )
         })}
       </div>
-    </div>
+    </PageLayout>
   )
 }

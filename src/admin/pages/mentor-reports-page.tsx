@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useDemoData } from "@/shared/data/demo-data-context"
 import { NextMove, SectionLabel } from "@/shared/components/next-move"
-import { PageIntro } from "@/shared/components/page-intro"
+import { PageLayout } from "@/shared/components/page-layout"
 import {
   StatusLabel,
   WorkList,
@@ -23,16 +23,8 @@ export function AdminMentorReportsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <PageIntro
-        eyebrow="Development signal"
-        title={
-          waiting.length
-            ? `${waiting.length} report${waiting.length === 1 ? "" : "s"} awaiting your review`
-            : "No mentor reports waiting"
-        }
-        description="Read what mentors observed, mark reviewed, then act in allocations or grading."
-      />
+    <PageLayout variant="bare">
+      
 
       {waiting[0] ? (
         <NextMove
@@ -114,6 +106,6 @@ export function AdminMentorReportsPage() {
           ))}
         </WorkList>
       </div>
-    </div>
+    </PageLayout>
   )
 }

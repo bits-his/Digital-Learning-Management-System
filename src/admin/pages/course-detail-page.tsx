@@ -80,6 +80,9 @@ import {
   type LessonType,
   type QuizQuestion,
 } from "@/shared/data/mock-learning"
+import { PageLayout } from "@/shared/components/page-layout"
+import { useEnrolment } from "@/shared/enrolment/enrolment-context"
+import { useLearning } from "@/shared/learning/learning-context"
 
 const LESSON_DURATION_OPTIONS = [
   "5 min",
@@ -90,8 +93,6 @@ const LESSON_DURATION_OPTIONS = [
   "45 min",
   "1 hour",
 ] as const
-import { useEnrolment } from "@/shared/enrolment/enrolment-context"
-import { useLearning } from "@/shared/learning/learning-context"
 
 const lessonIcon: Record<LessonType, typeof PlayCircleIcon> = {
   video: PlayCircleIcon,
@@ -446,12 +447,12 @@ export function AdminCourseDetailPage() {
 
   if (!course) {
     return (
-      <div className="flex flex-col gap-3">
-        <h1 className="font-heading text-2xl font-semibold">Course not found</h1>
+      <PageLayout variant="bare">
+        <p className="text-sm text-muted-foreground">Course not found.</p>
         <Button asChild variant="outline" size="sm" className="w-fit">
           <Link to="/admin/courses">Back to courses</Link>
         </Button>
-      </div>
+      </PageLayout>
     )
   }
 
@@ -928,7 +929,7 @@ export function AdminCourseDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageLayout variant="bare">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link to="/admin/courses">
@@ -1970,6 +1971,6 @@ export function AdminCourseDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageLayout>
   )
 }

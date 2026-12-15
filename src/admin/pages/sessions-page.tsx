@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { PageLayout } from "@/shared/components/page-layout"
 import { useDemoData } from "@/shared/data/demo-data-context"
 
 export function AdminSessionsPage() {
@@ -18,13 +19,7 @@ export function AdminSessionsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold">Live sessions</h1>
-        <p className="text-sm text-muted-foreground">
-          Calendar, attendance, and join links.
-        </p>
-      </div>
+    <PageLayout variant="bare">
       <div className="flex flex-col gap-3">
         {adminSessions.map((session) => (
           <Card key={session.title}>
@@ -49,6 +44,6 @@ export function AdminSessionsPage() {
           </Card>
         ))}
       </div>
-    </div>
+    </PageLayout>
   )
 }
